@@ -1,0 +1,1228 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi CFO</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📒</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Spectral:wght@500;600;700&display=swap" rel="stylesheet">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" onload="window.render && state && render()"></script>
+<style>
+:root{
+  --papel:#F2F5F3; --superficie:#FFFFFF; --tinta:#17221E; --suave:#5B6863; --linea:#D5DCD8;
+  --verde:#1D5A43; --verde-2:#E0ECE5; --ambar:#9A6110; --ambar-2:#F5EBD8; --rojo:#A1392A; --rojo-2:#F6E2DE;
+  --pizarra:#43534D; --gris-barra:#9AACA4;
+  --serif:"Spectral", Georgia, "Times New Roman", serif;
+  --sans:"Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --papel:#0F1513; --superficie:#16201C; --tinta:#E3EAE6; --suave:#9AA8A2; --linea:#2B3833;
+    --verde:#6CC49A; --verde-2:#1A2E25; --ambar:#E2AA4E; --ambar-2:#2E2616; --rojo:#E57D6D; --rojo-2:#36211D;
+    --pizarra:#7F928A; --gris-barra:#4C5E57; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --papel:#0F1513; --superficie:#16201C; --tinta:#E3EAE6; --suave:#9AA8A2; --linea:#2B3833;
+  --verde:#6CC49A; --verde-2:#1A2E25; --ambar:#E2AA4E; --ambar-2:#2E2616; --rojo:#E57D6D; --rojo-2:#36211D;
+  --pizarra:#7F928A; --gris-barra:#4C5E57; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--papel);color:var(--tinta);font:16px/1.55 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.2;margin:0}
+h1{font-size:2rem}
+h2{font-size:1.5rem}
+h3{font-size:1.15rem}
+p{margin:0 0 .8em}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+.oculto{display:none!important}
+
+/* ---------- Candado ---------- */
+#candado{min-height:100vh;display:grid;place-items:center;padding:24px}
+.candado-caja{width:100%;max-width:340px}
+.candado-caja h1{font-size:2.4rem;margin-bottom:.2em}
+.candado-caja p{color:var(--suave)}
+.pin-fila{display:flex;gap:8px;margin-top:20px}
+.pin-fila input{flex:1;font-size:1.4rem;letter-spacing:.3em;padding:12px 14px;border:1px solid var(--linea);border-radius:10px;background:var(--superficie)}
+.error{color:var(--rojo);font-size:.9rem;margin-top:10px;min-height:1.4em}
+
+/* ---------- Estructura ---------- */
+#app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+.nav{position:sticky;top:0;height:100vh;padding:28px 18px;border-right:1px solid var(--linea);display:flex;flex-direction:column;gap:4px}
+.marca{font-family:var(--serif);font-size:1.6rem;font-weight:700;margin:0 10px 22px}
+.marca small{display:block;font-family:var(--sans);font-size:.8rem;font-weight:400;color:var(--suave)}
+.nav button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;color:var(--suave);font-weight:500}
+.nav button:hover{color:var(--tinta)}
+.nav button[aria-current="page"]{background:var(--verde-2);color:var(--verde);font-weight:600}
+.nav button:focus-visible{outline:2px solid var(--verde)}
+.nav .pie-nav{margin-top:auto;font-size:.8rem;color:var(--suave);padding:0 12px}
+main{padding:36px clamp(16px,4vw,48px) 80px;max-width:1000px;width:100%;min-width:0}
+.vista{display:none}
+.vista.activa{display:block}
+.cab-vista{margin-bottom:24px}
+.cab-vista p{color:var(--suave);max-width:62ch;margin-top:6px}
+.demo{background:var(--ambar-2);color:var(--ambar);padding:10px 14px;border-radius:8px;font-size:.9rem;margin-bottom:22px}
+
+/* ---------- Componentes ---------- */
+.btn{border:0;background:var(--verde);color:var(--superficie);padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn-sec{border:1px solid var(--linea);background:var(--superficie);padding:8px 14px;border-radius:8px;font-weight:500;cursor:pointer}
+.btn-sec:hover{border-color:var(--verde)}
+.btn-link{border:0;background:none;color:var(--suave);cursor:pointer;padding:4px 6px;font-size:.85rem;text-decoration:underline;text-underline-offset:2px}
+.btn-link:hover{color:var(--tinta)}
+.seccion{margin-top:40px}
+.seccion > h2{margin-bottom:14px}
+.nota{font-size:.85rem;color:var(--suave);max-width:70ch}
+.tabla-scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th{text-align:left;font-weight:600;color:var(--suave);font-size:.85rem;padding:8px 10px;border-bottom:1px solid var(--linea)}
+td{padding:10px;border-bottom:1px solid var(--linea);vertical-align:top}
+td.num,th.num{text-align:right;white-space:nowrap}
+
+/* ---------- Resumen ---------- */
+.reparto h1{font-size:clamp(1.7rem,3.4vw,2.4rem);max-width:22ch}
+.barra{display:flex;height:64px;border-radius:6px;overflow:hidden;margin:22px 0 12px;background:var(--linea)}
+.barra div{min-width:3px}
+.leyenda{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 20px}
+.leyenda div{border-top:3px solid var(--c);padding-top:8px}
+.leyenda strong{display:block;font-family:var(--serif);font-size:1.5rem;font-weight:600}
+.leyenda span{font-size:.88rem;color:var(--suave)}
+.prioridad{margin-top:30px;padding:18px 20px;border-left:4px solid var(--verde);background:var(--superficie);border-radius:0 10px 10px 0}
+.prioridad.alerta{border-left-color:var(--rojo)}
+.prioridad h3{margin-bottom:6px}
+.prioridad p{margin:0;max-width:70ch}
+.tablero td:first-child{font-weight:500}
+.tablero .ref{color:var(--suave);font-size:.85rem}
+.estado{display:inline-flex;align-items:center;gap:6px;font-size:.85rem;font-weight:600}
+.estado::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.e-v{color:var(--verde)} .e-a{color:var(--ambar)} .e-r{color:var(--rojo)} .e-n{color:var(--suave)}
+.fugas li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--linea)}
+.fugas ul{list-style:none;padding:0;margin:0}
+.fugas .oport{color:var(--suave);font-size:.88rem;text-align:right}
+.grafico{position:relative;height:280px;margin-top:10px}
+
+.periodos{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px}
+.periodo{background:var(--superficie);border:1px solid var(--linea);border-radius:12px;padding:18px 20px}
+.periodo .nota{margin:2px 0 10px}
+.p-fila{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0}
+.p-fila small,.p-n small{display:block;font-size:.8rem;color:var(--suave);font-weight:400}
+.p-total strong{font-family:var(--serif);font-size:1.5rem}
+.p-items{list-style:none;margin:6px 0;padding:0;border-top:1px solid var(--linea)}
+.p-items li{display:grid;grid-template-columns:64px 1fr auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--linea);font-size:.92rem}
+.p-dia{color:var(--suave);font-size:.82rem}
+.p-m{text-align:right;white-space:nowrap}
+.p-m small{display:block;font-size:.78rem;color:var(--suave)}
+.neg{color:var(--rojo)}
+
+/* ---------- Mis números ---------- */
+.bloque{background:var(--superficie);border:1px solid var(--linea);border-radius:12px;padding:18px 20px;margin-bottom:18px}
+.bloque-cab{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.lista{list-style:none;margin:0;padding:0}
+.lista li{display:grid;grid-template-columns:1fr auto auto;gap:6px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--linea)}
+.li-txt span{display:block;font-size:.85rem;color:var(--suave)}
+.li-monto{font-weight:600;white-space:nowrap}
+.total{display:flex;justify-content:space-between;padding-top:10px;font-weight:600}
+.vacio{color:var(--suave);margin:8px 0}
+
+/* ---------- Formularios ---------- */
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px 16px}
+label.campo{display:flex;flex-direction:column;gap:5px;font-size:.88rem;font-weight:500}
+label.campo small{font-weight:400;color:var(--suave)}
+.campo input,.campo select{padding:9px 11px;border:1px solid var(--linea);border-radius:8px;background:var(--superficie);font-size:1rem}
+dialog{border:0;border-radius:14px;padding:0;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--superficie);color:var(--tinta)}
+dialog::backdrop{background:rgba(10,20,16,.45)}
+dialog form{padding:22px}
+dialog h2{margin-bottom:16px}
+.dlg-acc{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+
+/* ---------- Deudas / proyección / negocios ---------- */
+.comparar td strong{font-family:var(--serif);font-size:1.1rem}
+.fila-mejor{background:var(--verde-2)}
+.aviso{color:var(--rojo);font-size:.88rem}
+.controles{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
+.controles .campo{min-width:160px}
+.resultados{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;border-top:1px solid var(--linea);margin-top:20px}
+.resultados div{padding:14px 12px 14px 0;border-bottom:1px solid var(--linea)}
+.resultados span{display:block;font-size:.85rem;color:var(--suave)}
+.resultados strong{font-family:var(--serif);font-size:1.45rem;font-weight:600}
+.acciones{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+
+/* ---------- CFO chat ---------- */
+#v-cfo.activa{display:flex;flex-direction:column;min-height:calc(100vh - 120px)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.chips button{border:1px solid var(--linea);background:var(--superficie);border-radius:20px;padding:7px 14px;cursor:pointer;font-size:.9rem}
+.chips button:hover{border-color:var(--verde);color:var(--verde)}
+.mensajes{flex:1;display:flex;flex-direction:column;gap:18px;padding-bottom:20px}
+.msg{max-width:72ch}
+.msg.user{align-self:flex-end;background:var(--verde-2);padding:10px 14px;border-radius:12px 12px 2px 12px;white-space:pre-wrap}
+.msg.assistant{background:var(--superficie);border:1px solid var(--linea);padding:16px 20px;border-radius:2px 12px 12px 12px;line-height:1.6}
+.msg.assistant h2,.msg.assistant h3,.msg.assistant h4{font-size:1.15rem;margin:1.1em 0 .4em}
+.msg.assistant h2:first-child,.msg.assistant h3:first-child{margin-top:0}
+.msg.assistant ul,.msg.assistant ol{padding-left:1.3em;margin:.3em 0 .8em}
+.msg.assistant table{font-size:.88rem;margin:.6em 0 1em}
+.msg.assistant hr{border:0;border-top:1px solid var(--linea);margin:1em 0}
+.msg.pensando{color:var(--suave);font-style:italic}
+.composer{position:sticky;bottom:0;background:var(--papel);padding:12px 0 4px;display:flex;gap:10px;align-items:flex-end}
+.composer textarea{flex:1;resize:none;min-height:52px;max-height:180px;padding:12px 14px;border:1px solid var(--linea);border-radius:12px;background:var(--superficie)}
+
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tinta);color:var(--papel);padding:10px 16px;border-radius:8px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+#toast.ver{opacity:1}
+
+/* ---------- Móvil ---------- */
+@media (max-width:820px){
+  #app{grid-template-columns:1fr}
+  .nav{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--linea);background:var(--superficie);z-index:20;gap:0}
+  .marca,.nav .pie-nav{display:none}
+  .nav button{padding:8px 4px;font-size:.78rem;text-align:center;flex:1}
+  main{padding:24px 16px 110px}
+  .composer{bottom:calc(58px + env(safe-area-inset-bottom,0px))}
+  #toast{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+  .lista li{grid-template-columns:1fr auto}
+  .li-acc{grid-column:1 / -1}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ CANDADO ============ -->
+<div id="candado">
+  <div class="candado-caja">
+    <h1>Mi CFO</h1>
+    <p>Tus finanzas, tus números y tu asesor en un solo lugar.</p>
+    <div class="pin-fila">
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="PIN">
+      <button class="btn" id="btnEntrar">Entrar</button>
+    </div>
+    <div class="error" id="pinError"></div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="oculto">
+  <nav class="nav" aria-label="Secciones">
+    <div class="marca">Mi CFO<small id="saludo"></small></div>
+    <button data-vista="resumen" aria-current="page">Resumen</button>
+    <button data-vista="numeros">Números</button>
+    <button data-vista="deudas">Deudas</button>
+    <button data-vista="proyeccion">Futuro</button>
+    <button data-vista="negocios">Negocios</button>
+    <button data-vista="cfo">CFO</button>
+    <div class="pie-nav"><button class="btn-link" id="btnSalir" style="padding:0">Cerrar sesión</button></div>
+  </nav>
+
+  <main>
+    <div class="demo oculto" id="avisoDemo">Estás viendo datos de ejemplo. Pega la URL de tu Apps Script en <code>API_URL</code> para usar tus números reales.</div>
+
+    <!-- RESUMEN -->
+    <section class="vista activa" id="v-resumen">
+      <div class="reparto">
+        <h1 id="resTitulo">Así se reparten tus ingresos cada mes</h1>
+        <div class="barra" id="barra" role="img"></div>
+        <div class="leyenda" id="leyenda"></div>
+      </div>
+      <div class="prioridad" id="prioridad"></div>
+
+      <div class="seccion">
+        <h2>Cómo te alcanza cada cobro</h2>
+        <p class="nota">Cada pago se cubre con el último cobro anterior a su fecha. Los gastos repartidos se dividen según los días que cubre cada cobro. «Mes difícil» usa tus ingresos más bajos y tus gastos más altos.</p>
+        <div id="quincenas"></div>
+      </div>
+
+      <div class="seccion">
+        <h2>Tablero de salud financiera</h2>
+        <div class="tabla-scroll"><table class="tablero" id="tablero"></table></div>
+      </div>
+
+      <div class="seccion fugas">
+        <h2>Gastos que no son esenciales</h2>
+        <p class="nota">Lo que te cuestan al año y en qué se convertirían en 10 años si ese dinero se invirtiera al 7% anual.</p>
+        <div id="fugas"></div>
+      </div>
+
+      <div class="seccion">
+        <div class="bloque-cab"><h2>Evolución mes a mes</h2><button class="btn-sec" id="btnFoto">Guardar cierre de este mes</button></div>
+        <p class="nota" id="histNota"></p>
+        <div class="grafico" id="histWrap"><canvas id="histChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- NÚMEROS -->
+    <section class="vista" id="v-numeros">
+      <div class="cab-vista">
+        <h1>Tus números</h1>
+        <p>Registra montos mensuales. Si algo se paga una vez al año (matrícula, seguro del auto), divídelo para 12.</p>
+      </div>
+      <div id="bloques"></div>
+    </section>
+
+    <!-- DEUDAS -->
+    <section class="vista" id="v-deudas">
+      <div class="cab-vista">
+        <h1>Plan para salir de deudas</h1>
+        <p>Compara seguir como vas contra pagar un extra mensual con dos métodos: avalancha (primero la tasa más alta, ahorra más intereses) y bola de nieve (primero el saldo más pequeño, da victorias rápidas).</p>
+      </div>
+      <div class="tabla-scroll"><table id="tablaDeudas"></table></div>
+      <div class="seccion">
+        <div class="controles">
+          <label class="campo">Pago extra al mes ($)<input type="number" id="extraDeuda" min="0" step="10" value="0"></label>
+        </div>
+        <div class="tabla-scroll"><table class="comparar" id="compDeudas"></table></div>
+        <p class="nota" id="ordenDeudas" style="margin-top:14px"></p>
+      </div>
+    </section>
+
+    <!-- PROYECCIÓN -->
+    <section class="vista" id="v-proyeccion">
+      <div class="cab-vista">
+        <h1>Hacia dónde va tu patrimonio</h1>
+        <p>Tres escenarios a partir de tu flujo libre actual. Los valores están en dólares de hoy, es decir, ya descontada la inflación.</p>
+      </div>
+      <div class="controles">
+        <label class="campo">Horizonte
+          <select id="horizonte"><option value="5">5 años</option><option value="10" selected>10 años</option><option value="20">20 años</option><option value="30">30 años</option></select>
+        </label>
+        <label class="campo">Inflación anual supuesta (%)<input type="number" id="inflacion" step="0.1" min="0" value="2"></label>
+      </div>
+      <div class="grafico" style="height:320px"><canvas id="proyChart"></canvas></div>
+      <div class="tabla-scroll seccion" style="margin-top:20px"><table id="tablaProy"></table></div>
+      <p class="nota" style="margin-top:14px">Supuestos: conservador invierte el 50% del flujo libre al 4% anual; moderado el 75% al 7% y suma la mitad de las cuotas que se liberan al terminar cada deuda; agresivo el 100% al 10% y suma todas las cuotas liberadas. Los bienes (auto, casa) se mantienen a su valor actual y las deudas bajan con tus cuotas actuales. Un auto en la vida real se deprecia, así que el patrimonio real sería algo menor.</p>
+    </section>
+
+    <!-- NEGOCIOS -->
+    <section class="vista" id="v-negocios">
+      <div class="cab-vista">
+        <h1>Evaluar un negocio o inversión</h1>
+        <p>Ingresa los supuestos y los indicadores se calculan al instante. No incluye impuestos; si el negocio va en serio, réstale el impuesto a la renta que te corresponda.</p>
+      </div>
+      <div class="bloque">
+        <div class="campos" id="camposNeg"></div>
+        <div class="resultados" id="resNeg"></div>
+        <div class="grafico" style="height:240px"><canvas id="negChart"></canvas></div>
+        <div class="acciones">
+          <button class="btn" id="btnGuardarNeg">Guardar proyecto</button>
+          <button class="btn-sec" id="btnAnalizarNeg">Pedir análisis al CFO</button>
+          <button class="btn-link" id="btnNuevoNeg">Empezar uno nuevo</button>
+        </div>
+      </div>
+      <div class="seccion">
+        <h2>Proyectos guardados</h2>
+        <div id="listaNeg"></div>
+      </div>
+    </section>
+
+    <!-- CFO -->
+    <section class="vista" id="v-cfo">
+      <div class="cab-vista">
+        <div class="bloque-cab"><h1>Tu CFO personal</h1><button class="btn-link" id="btnBorrarChat">Borrar conversación</button></div>
+        <p>Cada pregunta va acompañada de todos tus números actualizados, así que no tienes que repetirlos.</p>
+      </div>
+      <div class="chips" id="chips">
+        <button>Hazme un diagnóstico financiero completo</button>
+        <button>¿Cómo salgo de mis deudas lo más rápido posible?</button>
+        <button>¿Cuánto puedo invertir al mes y en qué?</button>
+        <button>¿Qué gastos debería recortar primero?</button>
+        <button>Ayúdame a negociar mis deudas atrasadas</button>
+      </div>
+      <div class="mensajes" id="mensajes"></div>
+      <div class="composer">
+        <textarea id="entrada" rows="2" placeholder="Pregúntale algo a tu CFO…"></textarea>
+        <button class="btn" id="btnEnviar">Enviar</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ EDITOR ============ -->
+<dialog id="dlg">
+  <form id="dlgForm" novalidate>
+    <h2 id="dlgTitulo"></h2>
+    <div class="campos" id="dlgCampos"></div>
+    <div class="error" id="dlgError"></div>
+    <div class="dlg-acc">
+      <button type="button" class="btn-sec" id="dlgCancelar">Cancelar</button>
+      <button type="submit" class="btn">Guardar</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+/* ======================= CONFIGURACIÓN ======================= */
+const API_URL = "https://script.google.com/macros/s/AKfycbw3Z5g_xU7CpDSfOol4gmlqFjJxX-iZ81J-xPkE8Ex_JTvESv1tcKMpfjx0ChPs4FhhiA/exec";
+/* ============================================================= */
+
+const DEMO = API_URL.includes("PEGA_AQUI");
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isFinite(n) ? n : 0; };
+const fmt$ = (n, dec = 0) => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString("es-EC", {minimumFractionDigits: dec, maximumFractionDigits: dec});
+const pct = (n, dec = 1) => isFinite(n) ? (n * 100).toFixed(dec).replace(".", ",") + "%" : "—";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const hoyISO = () => new Date().toISOString().slice(0, 10);
+const enMeses = n => n <= 1 ? "1 mes" : n + " meses";
+const mesesA = m => { const d = new Date(); d.setMonth(d.getMonth() + m); return d.toLocaleDateString("es-EC", {month: "long", year: "numeric"}); };
+
+let PIN = "";
+const state = {
+  data: {Ingresos: [], Gastos: [], Deudas: [], Activos: [], Proyectos: [], Historial: [], Chat: []},
+  config: {nombre: "", inflacion: 2}
+};
+const charts = {};
+
+/* ------------------------- Esquemas ------------------------- */
+/* Montos variables y fechas de pago */
+const VAR = {Ingresos: {t: "tipo", m: "monto"}, Gastos: {t: "tipo", m: "monto"}, Deudas: {t: "cuota_tipo", m: "cuota"}};
+const vacioV = v => v === "" || v === null || v === undefined;
+function bajo(x, hoja) { const c = VAR[hoja]; const v = x[c.m + "_min"]; return x[c.t] === "Variable" && !vacioV(v) ? num(v) : num(x[c.m]); }
+function alto(x, hoja) { const c = VAR[hoja]; const v = x[c.m + "_max"]; return x[c.t] === "Variable" && !vacioV(v) ? num(v) : num(x[c.m]); }
+function rangoTxt(x, hoja) { const b = bajo(x, hoja), a = alto(x, hoja); return x[VAR[hoja].t] === "Variable" ? (b !== a ? `variable, entre ${fmt$(b)} y ${fmt$(a)}` : "variable") : "fijo"; }
+const diaDe = x => { const n = parseInt(x.dia, 10); return n >= 1 && n <= 31 ? n : 0; };
+const txtDia = x => diaDe(x) ? "día " + diaDe(x) : "repartido en el mes";
+const OPC_DIA = [["", "Repartido en el mes"], ...Array.from({length: 31}, (_, i) => [String(i + 1), "Día " + (i + 1)])];
+/* Tasa: la registrada, o calculada a partir de cuota y cuotas restantes */
+function tasaInfo(x) {
+  if (!vacioV(x.tasa_anual)) return {t: num(x.tasa_anual), fuente: "dato"};
+  const P = num(x.saldo), C = num(x.cuota), n = Math.round(num(x.cuotas_restantes));
+  if (P > 0 && C > 0 && n > 0 && C * n > P * 1.001) {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 100; i++) { const r = (lo + hi) / 2; const pv = C * (1 - Math.pow(1 + r, -n)) / r; if (pv > P) lo = r; else hi = r; }
+    return {t: (lo + hi) / 2 * 1200, fuente: "calculada"};
+  }
+  if (P > 0 && C > 0 && n > 0) return {t: 0, fuente: "calculada"};
+  return {t: 0, fuente: "desconocida"};
+}
+const tasaNum = x => tasaInfo(x).t;
+const tasaTxt = x => { const i = tasaInfo(x); return i.fuente === "desconocida" ? "tasa desconocida" : pct(i.t / 100) + " anual" + (i.fuente === "calculada" ? " (calculada)" : ""); };
+const pmt = (P, tasaAnual, n) => { const r = tasaAnual / 1200; return r ? P * r / (1 - Math.pow(1 + r, -n)) : P / n; };
+const urgente = x => num(x.saldo) > 0 && ((x.estado && x.estado !== "Al día") || x.tipo === "Prestamista informal (chulco)");
+
+const OPC_VAR = [["Fijo", "No, siempre es igual"], ["Variable", "Sí, cambia"]];
+
+const ESQUEMAS = {
+  Ingresos: {titulo: "Ingresos", singular: "ingreso", principal: "concepto", monto: "monto",
+    vacio: "Aún no registras ingresos. Si cobras en quincena y fin de mes, registra cada pago por separado con su día.",
+    detalle: x => rangoTxt(x, "Ingresos") + " · " + txtDia(x) + (x.notas ? " · " + esc(x.notas) : ""),
+    campos: [
+      {k: "concepto", l: "Concepto", t: "text", req: 1, ph: "Sueldo de quincena"},
+      {k: "dia", l: "Día en que lo cobras", t: "sel", o: OPC_DIA, ayuda: "Sueldo en dos partes: registra la quincena y el fin de mes como dos ingresos."},
+      {k: "tipo", l: "¿El monto cambia de un mes a otro?", t: "sel", o: OPC_VAR},
+      {k: "monto", l: "Monto ($)", lv: {k: "tipo", Variable: "Lo normal ($), opcional"}, t: "num"},
+      {k: "monto_min", l: "Mes bajo ($)", t: "num", si: ["tipo", "Variable"], ayuda: "Lo menos que te suele entrar."},
+      {k: "monto_max", l: "Mes alto ($)", t: "num", si: ["tipo", "Variable"], ayuda: "Lo más que te suele entrar."},
+      {k: "notas", l: "Notas", t: "text"}
+    ]},
+  Gastos: {titulo: "Gastos", singular: "gasto", principal: "concepto", monto: "monto",
+    vacio: "Registra tus gastos del mes, incluidos los pequeños: ahí suelen estar las fugas.",
+    detalle: x => esc(x.categoria) + " · " + rangoTxt(x, "Gastos") + " · " + txtDia(x) + " · " + (x.esencial === "Sí" ? "esencial" : "no esencial"),
+    campos: [
+      {k: "concepto", l: "Concepto", t: "text", req: 1, ph: "Arriendo"},
+      {k: "categoria", l: "Categoría", t: "sel", o: ["Vivienda", "Alimentación", "Transporte", "Servicios", "Salud", "Educación", "Entretenimiento", "Suscripciones", "Ropa y cuidado personal", "Familia", "Otros"]},
+      {k: "esencial", l: "¿Es esencial?", t: "sel", o: ["Sí", "No"], ayuda: "¿Lo seguirías pagando si perdieras tu ingreso?"},
+      {k: "dia", l: "Día de pago", t: "sel", o: OPC_DIA, ayuda: "Deja «Repartido» en gastos del día a día como supermercado o gasolina."},
+      {k: "tipo", l: "¿El monto cambia de un mes a otro?", t: "sel", o: OPC_VAR},
+      {k: "monto", l: "Monto mensual ($)", lv: {k: "tipo", Variable: "Lo normal ($), opcional"}, t: "num"},
+      {k: "monto_min", l: "Mes bajo ($)", t: "num", si: ["tipo", "Variable"], ayuda: "Lo menos que te suele salir."},
+      {k: "monto_max", l: "Mes alto ($)", t: "num", si: ["tipo", "Variable"], ayuda: "Lo más que te suele salir."}
+    ]},
+  Deudas: {titulo: "Deudas", singular: "deuda", principal: "nombre", monto: "saldo",
+    vacio: "Sin deudas registradas. Agrega tarjetas, préstamos, créditos de almacenes y deudas con familiares, aunque no tengan cuota fija.",
+    detalle: x => esc(x.tipo) + " · " + tasaTxt(x) + " · " +
+      (x.cuota_tipo === "Libre" ? (num(x.cuota) ? `sin cuota fija, pagas ${fmt$(num(x.cuota))}` : "sin cuota fija, hoy no le abonas") : "cuota " + fmt$(num(x.cuota), 2) + (x.cuota_tipo === "Variable" ? " (" + rangoTxt(x, "Deudas") + ")" : "")) +
+      " · " + txtDia(x) + (x.estado && x.estado !== "Al día" ? " · " + esc(x.estado).toLowerCase() + (num(x.meses_atraso) ? ` (${num(x.meses_atraso)} meses)` : "") : ""),
+    campos: [
+      {k: "nombre", l: "Nombre", t: "text", req: 1, ph: "Tarjeta Visa del banco"},
+      {k: "tipo", l: "Tipo", t: "sel", o: ["Tarjeta de crédito", "Tarjeta: consumo diferido", "Avance de efectivo", "Crédito en casa comercial", "Préstamo personal", "Préstamo de cooperativa", "Préstamo de auto", "Hipoteca", "Crédito educativo", "Deuda con SRI o IESS", "Familiar o amigo", "Prestamista informal (chulco)", "Otro"], ayuda: "Si una tarjeta tiene consumos diferidos y saldo corriente, regístralos como dos deudas."},
+      {k: "estado", l: "¿Cómo está?", t: "sel", o: ["Al día", "Atrasada", "En cobranza o castigada"]},
+      {k: "meses_atraso", l: "Meses de atraso", t: "num", si: ["estado", "!Al día"]},
+      {k: "saldo", l: "Saldo pendiente ($)", t: "num", req: 1, ayuda: "Si no lo sabes, pídelo al acreedor; usa tu mejor estimado mientras tanto."},
+      {k: "tasa_anual", l: "Tasa de interés anual (%)", t: "num", ayuda: "Está en tu estado de cuenta o contrato. Si no la sabes, déjala vacía."},
+      {k: "cuota_tipo", l: "¿Cómo la pagas?", t: "sel", o: [["Fija", "Cuota fija"], ["Variable", "Cuota que cambia cada mes"], ["Libre", "Sin cuota fija: pago lo que puedo"]]},
+      {k: "cuotas_restantes", l: "Cuotas que te faltan", t: "num", si: ["cuota_tipo", "Fija"], ayuda: "Opcional. Si no sabes la tasa, la calculo con esto."},
+      {k: "dia", l: "Día de pago", t: "sel", o: OPC_DIA, ayuda: "La fecha máxima de pago. Si no tiene, el día en que sueles abonar."},
+      {k: "cuota", l: "Cuota mensual ($)", lv: {k: "cuota_tipo", Variable: "Lo que pagas normalmente ($), opcional", Libre: "Lo que le abonas hoy al mes ($), puede ser 0"}, t: "num"},
+      {k: "cuota_min", l: "Mes bajo ($)", t: "num", si: ["cuota_tipo", "Variable"], ayuda: "Lo menos que sueles pagar."},
+      {k: "cuota_max", l: "Mes alto ($)", t: "num", si: ["cuota_tipo", "Variable"], ayuda: "Lo más que sueles pagar."},
+      {k: "pago_minimo", l: "Pago mínimo que te exigen ($)", t: "num", si: ["cuota_tipo", "Libre"], ayuda: "Opcional. En tarjetas, el «pago mínimo» del estado de cuenta."},
+      {k: "notas", l: "Notas", t: "text", ph: "Contacto, número de operación, acuerdos"}
+    ]},
+  Activos: {titulo: "Activos", singular: "activo", principal: "nombre", monto: "valor",
+    vacio: "Registra lo que tienes: cuentas, pólizas, inversiones, auto, terreno.",
+    detalle: x => esc(x.tipo) + " · " + (x.liquido === "Sí" ? "Disponible ya" : "No líquido") + (num(x.rendimiento_anual) ? " · rinde " + pct(num(x.rendimiento_anual) / 100) : ""),
+    campos: [
+      {k: "nombre", l: "Nombre", t: "text", req: 1, ph: "Cuenta de ahorros"},
+      {k: "tipo", l: "Tipo", t: "sel", o: ["Efectivo", "Ahorro", "Inversión", "Bien", "Negocio"]},
+      {k: "valor", l: "Valor actual ($)", t: "num", req: 1},
+      {k: "liquido", l: "¿Puedes usarlo en menos de una semana?", t: "sel", o: ["Sí", "No"]},
+      {k: "rendimiento_anual", l: "Rendimiento anual (%)", t: "num"}
+    ]}
+};
+
+const CAMPOS_NEG = [
+  {k: "nombre", l: "Nombre del proyecto", t: "text", ph: "Carrito de hamburguesas"},
+  {k: "inversion", l: "Inversión inicial ($)", t: "num"},
+  {k: "precio", l: "Precio de venta por unidad ($)", t: "num"},
+  {k: "costo_var", l: "Costo variable por unidad ($)", t: "num", ayuda: "Insumos, empaque, comisión de la app."},
+  {k: "unidades", l: "Unidades vendidas al mes", t: "num"},
+  {k: "costos_fijos", l: "Costos fijos mensuales ($)", t: "num", ayuda: "Arriendo, sueldos, permisos, luz."},
+  {k: "crecimiento", l: "Crecimiento mensual de ventas (%)", t: "num"},
+  {k: "horizonte", l: "Horizonte de análisis (meses)", t: "num"},
+  {k: "tasa_desc", l: "Rentabilidad mínima exigida (% anual)", t: "num", ayuda: "Lo que ganarías en tu mejor alternativa, p. ej. una póliza."}
+];
+const NEG_VACIO = {nombre: "", inversion: 8000, precio: 6, costo_var: 3.2, unidades: 400, costos_fijos: 850, crecimiento: 1.5, horizonte: 36, tasa_desc: 10};
+let negActual = {...NEG_VACIO};
+
+/* ------------------------- API ------------------------- */
+async function api(accion, extra = {}) {
+  if (DEMO) return demoApi(accion, extra);
+  const ctrl = new AbortController();
+  const limite = setTimeout(() => ctrl.abort(), accion === "chat" ? 120000 : 30000);
+  let r;
+  try { r = await fetch(API_URL, {method: "POST", body: JSON.stringify({accion, pin: PIN, ...extra}), signal: ctrl.signal}); }
+  catch (e) { throw new Error(e.name === "AbortError" ? "La hoja tardó demasiado en responder. Prueba de nuevo; si se repite, revisa la implementación del Apps Script." : "No se pudo conectar con la hoja. Revisa la URL y que el acceso sea «Cualquier usuario»."); }
+  finally { clearTimeout(limite); }
+  if (!r.ok) throw new Error("No se pudo conectar con la hoja (" + r.status + ").");
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "Error desconocido");
+  return j;
+}
+
+function demoApi(accion, extra) {
+  return new Promise(res => setTimeout(() => {
+    if (accion === "cargar") res({ok: true, data: DEMO_DATA, config: {nombre: "Luiggy", inflacion: 2}});
+    else if (accion === "chat") res({ok: true, texto: "## Modo demo\nEl asesor necesita tu Apps Script con la clave `ANTHROPIC_API_KEY`. Cuando lo configures, cada pregunta llegará con todos tus números y te responderé con el diagnóstico completo."});
+    else res({ok: true});
+  }, 250));
+}
+
+const DEMO_DATA = {
+  Ingresos: [
+    {id: "i1", concepto: "Sueldo de quincena", tipo: "Fijo", dia: 15, monto: 560, notas: ""},
+    {id: "i2", concepto: "Sueldo de fin de mes", tipo: "Fijo", dia: 30, monto: 840, notas: ""},
+    {id: "i3", concepto: "Emprendimiento", tipo: "Variable", dia: "", monto: 300, monto_min: 150, monto_max: 450, notas: ""}
+  ],
+  Gastos: [
+    {id: "g1", concepto: "Arriendo", categoria: "Vivienda", tipo: "Fijo", esencial: "Sí", dia: 5, monto: 380},
+    {id: "g2", concepto: "Supermercado", categoria: "Alimentación", tipo: "Variable", esencial: "Sí", dia: "", monto: 250, monto_min: 200, monto_max: 300},
+    {id: "g3", concepto: "Luz, agua e internet", categoria: "Servicios", tipo: "Variable", esencial: "Sí", dia: 20, monto: 65, monto_min: 55, monto_max: 80},
+    {id: "g4", concepto: "Gasolina", categoria: "Transporte", tipo: "Variable", esencial: "Sí", dia: "", monto: 90, monto_min: 70, monto_max: 110},
+    {id: "g5", concepto: "Seguro médico", categoria: "Salud", tipo: "Fijo", esencial: "Sí", dia: 10, monto: 75},
+    {id: "g6", concepto: "Salidas y delivery", categoria: "Entretenimiento", tipo: "Variable", esencial: "No", dia: "", monto: 180, monto_min: 120, monto_max: 250},
+    {id: "g7", concepto: "Streaming y apps", categoria: "Suscripciones", tipo: "Fijo", esencial: "No", dia: 18, monto: 32},
+    {id: "g8", concepto: "Ropa", categoria: "Ropa y cuidado personal", tipo: "Variable", esencial: "No", dia: "", monto: 60, monto_min: 0, monto_max: 150}
+  ],
+  Deudas: [
+    {id: "d1", nombre: "Tarjeta de crédito", tipo: "Tarjeta de crédito", estado: "Al día", saldo: 2100, tasa_anual: 16.5, dia: 12, cuota_tipo: "Variable", cuota: 150, cuota_min: 120, cuota_max: 220, notas: ""},
+    {id: "d2", nombre: "Préstamo del auto", tipo: "Préstamo de auto", estado: "Al día", saldo: 7800, tasa_anual: 11.2, dia: 20, cuota_tipo: "Fija", cuota: 290, notas: ""},
+    {id: "d3", nombre: "Refrigeradora a crédito", tipo: "Crédito en casa comercial", estado: "Al día", saldo: 640, tasa_anual: "", dia: 8, cuota_tipo: "Fija", cuota: 85, cuotas_restantes: 9, notas: ""},
+    {id: "d4", nombre: "Tarjeta antigua", tipo: "Tarjeta de crédito", estado: "Atrasada", meses_atraso: 4, saldo: 1350, tasa_anual: 16, dia: "", cuota_tipo: "Libre", cuota: 0, pago_minimo: 65, notas: ""}
+  ],
+  Activos: [
+    {id: "a1", nombre: "Cuenta de ahorros", tipo: "Ahorro", valor: 1200, liquido: "Sí", rendimiento_anual: 1},
+    {id: "a2", nombre: "Póliza a plazo", tipo: "Inversión", valor: 1500, liquido: "No", rendimiento_anual: 6.5},
+    {id: "a3", nombre: "Auto", tipo: "Bien", valor: 13000, liquido: "No", rendimiento_anual: 0}
+  ],
+  Proyectos: [],
+  Historial: [],
+  Chat: []
+};
+
+/* ------------------------- Cálculos ------------------------- */
+const suma = (arr, f) => arr.reduce((a, x) => a + num(f(x)), 0);
+
+function simularDeudas(deudas, extra, metodo) {
+  const ds = deudas.filter(x => num(x.saldo) > 0).map(x => ({n: x.nombre, s: num(x.saldo), r: tasaNum(x) / 1200, c: num(x.cuota), u: urgente(x) ? 1 : 0, fin: 0}));
+  const presupuesto = ds.reduce((a, x) => a + x.c, 0) + Math.max(0, num(extra));
+  let mes = 0, interes = 0;
+  const saldos = [], pagos = [], orden = [];
+  while (ds.some(x => x.s > 0.005) && mes < 600) {
+    mes++;
+    ds.forEach(x => { if (x.s > 0) { const i = x.s * x.r; x.s += i; interes += i; } });
+    let disp = presupuesto, pagado = 0;
+    ds.forEach(x => { if (x.s > 0) { const p = Math.min(x.c, x.s); x.s -= p; disp -= p; pagado += p; } });
+    if (metodo !== "actual") {
+      const vivas = ds.filter(x => x.s > 0.005).sort(metodo === "avalancha" ? (a, b) => b.u - a.u || b.r - a.r || a.s - b.s : (a, b) => b.u - a.u || a.s - b.s);
+      for (const x of vivas) { if (disp <= 0) break; const p = Math.min(disp, x.s); x.s -= p; disp -= p; pagado += p; }
+    }
+    ds.forEach(x => { if (x.s <= 0.005 && !x.fin) { x.s = 0; x.fin = mes; orden.push({n: x.n, mes}); } });
+    saldos.push(ds.reduce((a, x) => a + x.s, 0));
+    pagos.push(pagado);
+  }
+  const termina = !ds.some(x => x.s > 0.005);
+  return {meses: termina ? mes : null, interes, orden, saldos, pagos, presupuesto, sinFin: ds.filter(x => x.s > 0.005 && x.c <= x.s * x.r).map(x => x.n)};
+}
+
+function calc(d) {
+  const ing = suma(d.Ingresos, x => x.monto);
+  const gas = suma(d.Gastos, x => x.monto);
+  const gasFijos = suma(d.Gastos.filter(x => diaDe(x)), x => x.monto);
+  const gasVar = gas - gasFijos;
+  const gasEsen = suma(d.Gastos.filter(x => x.esencial === "Sí"), x => x.monto);
+  const gasNoEsen = gas - gasEsen;
+  const cuotas = suma(d.Deudas, x => x.cuota);
+  const deuda = suma(d.Deudas, x => x.saldo);
+  const activos = suma(d.Activos, x => x.valor);
+  const liquidez = suma(d.Activos.filter(x => x.liquido === "Sí"), x => x.valor);
+  const flujo = ing - gas - cuotas;
+  const flujoDificil = suma(d.Ingresos, x => bajo(x, "Ingresos")) - suma(d.Gastos, x => alto(x, "Gastos")) - suma(d.Deudas.filter(x => num(x.saldo) > 0), x => alto(x, "Deudas"));
+  const patrimonio = activos - deuda;
+  const necesidadMes = gasEsen + cuotas;
+  const mesesFondo = necesidadMes > 0 ? liquidez / necesidadMes : null;
+  const interesMes = suma(d.Deudas, x => num(x.saldo) * tasaNum(x) / 1200);
+  const conTasa = d.Deudas.filter(x => num(x.saldo) > 0 && tasaInfo(x).fuente !== "desconocida");
+  const deudaConTasa = suma(conTasa, x => x.saldo);
+  const tasaProm = deudaConTasa > 0 ? suma(conTasa, x => num(x.saldo) * tasaNum(x)) / deudaConTasa : 0;
+  const sinTasa = d.Deudas.filter(x => num(x.saldo) > 0 && tasaInfo(x).fuente === "desconocida");
+  const urgentes = d.Deudas.filter(urgente);
+  const sim = simularDeudas(d.Deudas, 0, "actual");
+  const caras = d.Deudas.filter(x => num(x.saldo) > 0 && tasaNum(x) >= 15).sort((a, b) => tasaNum(b) - tasaNum(a));
+  const medias = d.Deudas.filter(x => num(x.saldo) > 0 && tasaNum(x) >= 8).sort((a, b) => tasaNum(b) - tasaNum(a));
+  return {
+    ing, gas, gasFijos, gasVar, flujoDificil, gasEsen, gasNoEsen, cuotas, deuda, activos, liquidez, flujo, patrimonio,
+    necesidadMes, mesesFondo, interesMes, tasaProm, interesRestante: sim.interes, mesesDeuda: sim.meses, sinFin: sim.sinFin,
+    tasaAhorro: ing ? flujo / ing : NaN,
+    dti: ing ? cuotas / ing : NaN,
+    ratioFijos: ing ? (gasFijos + cuotas) / ing : NaN,
+    deudaMesesIngreso: ing ? deuda / ing : NaN,
+    ratioNoEsen: ing ? gasNoEsen / ing : NaN,
+    caras, medias, sinTasa, urgentes, deudaUrgente: suma(urgentes, x => x.saldo)
+  };
+}
+
+function prioridad(k) {
+  const f = Math.max(0, k.flujo);
+  const mf = k.mesesFondo ?? 99;
+  if (!k.ing) return {alerta: false, titulo: "Empieza por tus números", texto: "Registra tus ingresos, gastos, deudas y activos en la sección Números. Con eso calculo tu diagnóstico.", capacidad: 0};
+  if (k.flujo < 0) return {alerta: true, titulo: "Gastas más de lo que entra", texto: `Cada mes sales ${fmt$(-k.flujo)} en rojo. Antes de cualquier otra meta, recorta gastos no esenciales (hoy suman ${fmt$(k.gasNoEsen)}) o sube ingresos hasta que el flujo libre sea positivo.`, capacidad: 0};
+  if (k.urgentes.length) {
+    const x = k.urgentes.slice().sort((a, b) => (b.tipo === "Prestamista informal (chulco)") - (a.tipo === "Prestamista informal (chulco)") || num(b.meses_atraso) - num(a.meses_atraso))[0];
+    if (x.tipo === "Prestamista informal (chulco)") return {alerta: true, titulo: `Sal primero de ${x.nombre}`, texto: `Los prestamistas informales cobran mucho más que cualquier crédito formal y su cobro puede ser riesgoso. Dirige ahí tu flujo libre de ${fmt$(f)}, y evalúa reemplazar esa deuda con un crédito de cooperativa o banco a menor tasa.`, capacidad: 0};
+    return {alerta: true, titulo: `Regulariza ${x.nombre}`, texto: `Una deuda atrasada suma intereses de mora y gastos de cobranza, y afecta tu historial en el buró de crédito. Acércate a negociar un convenio de pago con una cuota que sí puedas cumplir (tu flujo libre es de ${fmt$(f)}); si tienes efectivo, pregunta por un descuento por pago de contado. Pide cualquier acuerdo por escrito y guarda los comprobantes.`, capacidad: 0};
+  }
+  if (mf < 1) { const falta = k.necesidadMes - k.liquidez; return {alerta: true, titulo: "Arma un colchón de un mes", texto: `Te faltan ${fmt$(falta)} para cubrir un mes de gastos esenciales y cuotas. Con tu flujo libre de ${fmt$(f)} lo logras en ${enMeses(Math.ceil(falta / Math.max(f, 1)))}. Sin este colchón, cualquier imprevisto termina en la tarjeta.`, capacidad: 0}; }
+  if (k.caras.length) { const x = k.caras[0]; const ahorro = tasaNum(x); return {alerta: false, titulo: `Ataca la deuda más cara: ${x.nombre}`, texto: `Cobra ${pct(tasaNum(x) / 100)} anual. Cada $100 extra que le abonas te ahorra unos ${fmt$(ahorro)} de intereses al año, un rendimiento garantizado que ninguna inversión segura iguala. Destina ahí tu flujo libre de ${fmt$(f)}.`, capacidad: 0}; }
+  if (mf < 3) { const falta = 3 * k.necesidadMes - k.liquidez; return {alerta: false, titulo: "Completa 3 meses de fondo de emergencia", texto: `Tienes ${mf.toFixed(1).replace(".", ",")} meses cubiertos. Te faltan ${fmt$(falta)}; con ${fmt$(f)} al mes llegas en ${enMeses(Math.ceil(falta / Math.max(f, 1)))}.`, capacidad: 0}; }
+  if (k.medias.length) { const x = k.medias[0]; return {alerta: false, titulo: `Adelanta pagos de ${x.nombre}`, texto: `Al ${pct(tasaNum(x) / 100)} anual sigue siendo más caro que lo que rinde una inversión conservadora. Reparte tu flujo libre: la mitad a esta deuda y la mitad a completar 6 meses de fondo.`, capacidad: f * 0.5}; }
+  if (mf < 6) { const falta = 6 * k.necesidadMes - k.liquidez; return {alerta: false, titulo: "Lleva el fondo de emergencia a 6 meses", texto: `Te faltan ${fmt$(falta)}. Puedes empezar a invertir la mitad de tu flujo libre mientras lo completas.`, capacidad: f * 0.5}; }
+  return {alerta: false, titulo: "Toca invertir de forma constante", texto: `Tu base está sólida: sin deudas caras y con más de 6 meses de colchón. Invierte tus ${fmt$(f)} libres cada mes de forma automática, apenas cobras.`, capacidad: f};
+}
+
+function nombrePeriodo(dia, n) {
+  if (n === 1) return {nombre: "Tu cobro del mes", frase: "tu cobro del mes", de: "de tu cobro del mes"};
+  if (dia >= 25 || dia <= 3) return {nombre: "Fin de mes", frase: "el fin de mes", de: "del cobro de fin de mes"};
+  if (dia >= 10 && dia <= 20) return {nombre: "Quincena", frase: "la quincena", de: "de la quincena"};
+  return {nombre: "Cobro del día " + dia, frase: "el cobro del día " + dia, de: "del cobro del día " + dia};
+}
+
+function quincenas(d) {
+  const dias = [...new Set(d.Ingresos.map(diaDe).filter(Boolean))].sort((a, b) => a - b);
+  if (!dias.length) return null;
+  const P = dias.map((dia, i) => {
+    const sig = i < dias.length - 1 ? dias[i + 1] : dias[0] + 30;
+    const hasta = sig - 1 > 30 ? sig - 1 - 30 : sig - 1;
+    return {dia, hasta, largo: sig - dia, ...nombrePeriodo(dia, dias.length), entra: 0, entraBajo: 0, sale: 0, saleAlto: 0, ingresos: [], pagos: [], rep: 0, repAlto: 0};
+  });
+  const idx = dia => { let k = P.length - 1; P.forEach((p, j) => { if (p.dia <= dia) k = j; }); return k; };
+  const repartir = fn => P.forEach(p => fn(p, p.largo / 30));
+  d.Ingresos.forEach(x => {
+    const m = num(x.monto), b = bajo(x, "Ingresos");
+    if (diaDe(x)) { const p = P[idx(diaDe(x))]; p.entra += m; p.entraBajo += b; p.ingresos.push(x.concepto); }
+    else repartir((p, f) => { p.entra += m * f; p.entraBajo += b * f; p.ingresos.push("parte de " + x.concepto); });
+  });
+  const salida = (n, dia, m, a, deuda) => {
+    if (dia) { const p = P[idx(dia)]; p.sale += m; p.saleAlto += a; p.pagos.push({n, dia, m, a, deuda}); }
+    else repartir((p, f) => { p.sale += m * f; p.saleAlto += a * f; p.rep += m * f; p.repAlto += a * f; });
+  };
+  d.Gastos.forEach(x => salida(x.concepto, diaDe(x), num(x.monto), alto(x, "Gastos"), false));
+  d.Deudas.filter(x => num(x.saldo) > 0).forEach(x => salida(x.nombre, diaDe(x), num(x.cuota), alto(x, "Deudas"), true));
+  P.forEach(p => p.pagos.sort((a, b) => ((a.dia - p.dia + 31) % 31) - ((b.dia - p.dia + 31) % 31)));
+  return P;
+}
+
+function renderQuincenas() {
+  const P = quincenas(state.data), cont = $("#quincenas");
+  if (!P) { cont.innerHTML = `<p class="vacio">En Números, indica el día en que cobras cada ingreso (por ejemplo, el 15 y el 30) para ver cómo te alcanza cada pago.</p>`; return; }
+  const repNombres = state.data.Gastos.filter(x => !diaDe(x)).map(x => x.concepto);
+  const cls = v => v < 0 ? "neg" : "";
+  cont.innerHTML = `<div class="periodos">${P.map(p => {
+    const queda = p.entra - p.sale, dificil = p.entraBajo - p.saleAlto;
+    const rango = (m, a) => Math.abs(a - m) > 0.5 ? `<small>hasta ${fmt$(a)}</small>` : "";
+    return `<div class="periodo">
+      <h3>${p.nombre}</h3>
+      <p class="nota">Cobras el ${p.dia}${P.length > 1 ? ` y cubre los pagos del ${p.dia} al ${p.hasta}` : ""}</p>
+      <div class="p-fila p-entra"><span>Entra<small>${esc(p.ingresos.join(", "))}</small></span><strong>${fmt$(p.entra)}</strong></div>
+      <ul class="p-items">
+        ${p.pagos.map(x => `<li><span class="p-dia">día ${x.dia}</span><span class="p-n">${esc(x.n)}</span><span class="p-m">${fmt$(x.m)}${rango(x.m, x.a)}</span></li>`).join("")}
+        ${p.rep ? `<li><span class="p-dia">a diario</span><span class="p-n">Gastos repartidos<small>${esc(repNombres.join(", "))}</small></span><span class="p-m">${fmt$(p.rep)}${rango(p.rep, p.repAlto)}</span></li>` : ""}
+      </ul>
+      <div class="p-fila"><span>Sale</span><strong>${fmt$(p.sale)}</strong></div>
+      <div class="p-fila p-total"><span>Te queda</span><strong class="${cls(queda)}">${fmt$(queda)}</strong></div>
+      <div class="p-fila nota"><span>En un mes difícil</span><span class="${cls(dificil)}">${fmt$(dificil)}</span></div>
+    </div>`;
+  }).join("")}</div>`;
+
+  const total = P.reduce((a, p) => a + p.entra - p.sale, 0);
+  const cortos = P.filter(p => p.entra - p.sale < -0.5).sort((a, b) => (a.entra - a.sale) - (b.entra - b.sale));
+  const dificiles = P.filter(p => p.entraBajo - p.saleAlto < -0.5).sort((a, b) => (a.entraBajo - a.saleAlto) - (b.entraBajo - b.saleAlto));
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  let msg, alerta = false;
+  if (total < -0.5) { alerta = true; msg = `El mes completo sale en rojo por ${fmt$(-total)}: mover fechas no lo resuelve. Primero hay que bajar gastos o subir ingresos.`; }
+  else if (cortos.length) {
+    alerta = true;
+    const p = cortos[0], falta = p.sale - p.entra;
+    const otro = P.filter(q => q !== p).sort((a, b) => (b.entra - b.sale) - (a.entra - a.sale))[0];
+    const mover = p.pagos.slice().sort((a, b) => b.m - a.m)[0];
+    msg = `En ${p.frase} faltan ${fmt$(falta)}. Aparta ${fmt$(falta)} ${otro.de} apenas lo cobres y no lo toques${mover ? `, o pide que la fecha de pago de ${mover.n} pase a caer entre el ${otro.dia} y el ${otro.hasta}` : ""}.`;
+  } else if (dificiles.length) {
+    const partes = dificiles.map(p => `${fmt$(p.saleAlto - p.entraBajo)} en ${p.frase}`);
+    const falta = dificiles.reduce((a, p) => a + p.saleAlto - p.entraBajo, 0);
+    msg = `En un mes normal te alcanza, pero en un mes difícil faltarían ${partes.join(" y ")}${dificiles.length > 1 ? ` (${fmt$(falta)} en total)` : ""}. Mantén siempre ${fmt$(falta)} disponibles en tu cuenta como reserva de flujo, aparte del fondo de emergencia.`;
+  } else msg = "Cada cobro cubre sus pagos incluso en un mes difícil.";
+  cont.insertAdjacentHTML("beforeend", `<div class="prioridad${alerta ? " alerta" : ""}" style="margin-top:18px"><p>${esc(msg)}</p></div>`);
+}
+
+function estado(v, verde, ambar, mayorEsMejor = true) {
+  if (v === null || !isFinite(v)) return ["e-n", "Sin datos"];
+  if (mayorEsMejor) return v >= verde ? ["e-v", "Bien"] : v >= ambar ? ["e-a", "Atención"] : ["e-r", "Riesgo"];
+  return v <= verde ? ["e-v", "Bien"] : v <= ambar ? ["e-a", "Atención"] : ["e-r", "Riesgo"];
+}
+
+function fv(mensual, tasaAnual, anios) { const i = tasaAnual / 12, n = anios * 12; return mensual * ((Math.pow(1 + i, n) - 1) / i); }
+
+function proyectar(d, k, anios, inflacion) {
+  const fin = suma(d.Activos.filter(a => ["Efectivo", "Ahorro", "Inversión"].includes(a.tipo)), a => a.valor);
+  const otros = k.activos - fin;
+  const sim = simularDeudas(d.Deudas, 0, "actual");
+  const flujo = Math.max(0, k.flujo);
+  const esc = [
+    {n: "Conservador", ap: .5, r: .04, lib: 0, color: "#9AACA4"},
+    {n: "Moderado", ap: .75, r: .07, lib: .5, color: "#1D5A43"},
+    {n: "Agresivo", ap: 1, r: .10, lib: 1, color: "#9A6110"}
+  ];
+  const meses = anios * 12, inf = inflacion / 100;
+  return esc.map(e => {
+    let cap = fin, aportado = 0;
+    const puntos = [k.patrimonio];
+    for (let m = 1; m <= meses; m++) {
+      const pagoDeuda = sim.pagos[m - 1] ?? 0;
+      const liberado = Math.max(0, k.cuotas - pagoDeuda);
+      const aporte = flujo * e.ap + liberado * e.lib;
+      cap = cap * (1 + e.r / 12) + aporte;
+      aportado += aporte;
+      if (m % 12 === 0) {
+        const deudaM = m <= sim.saldos.length ? sim.saldos[m - 1] : 0;
+        const nominal = cap + otros - deudaM;
+        puntos.push(nominal / Math.pow(1 + inf, m / 12));
+      }
+    }
+    const nominalFinal = cap + otros - (meses <= sim.saldos.length ? sim.saldos[meses - 1] : 0);
+    return {...e, puntos, real: puntos[puntos.length - 1], nominal: nominalFinal, aportado};
+  });
+}
+
+function evaluarNegocio(p) {
+  const inv = num(p.inversion), pr = num(p.precio), cv = num(p.costo_var), u = num(p.unidades), cf = num(p.costos_fijos);
+  const g = num(p.crecimiento) / 100, h = Math.max(1, Math.min(120, Math.round(num(p.horizonte) || 24))), r = num(p.tasa_desc) / 100;
+  const mcu = pr - cv, mcp = pr ? mcu / pr : NaN;
+  const pe = mcu > 0 ? cf / mcu : Infinity;
+  const flujos = [], acum = [];
+  let cum = -inv, payback = inv <= 0 ? 0 : null;
+  for (let t = 1; t <= h; t++) {
+    const f = u * Math.pow(1 + g, t - 1) * mcu - cf;
+    const prev = cum; cum += f;
+    flujos.push(f); acum.push(cum);
+    if (payback === null && cum >= 0) payback = t - 1 + (f > 0 ? -prev / f : 0);
+  }
+  const total = flujos.reduce((a, b) => a + b, 0);
+  const roi = inv > 0 ? (total - inv) / inv : NaN;
+  const rm = Math.pow(1 + r, 1 / 12) - 1;
+  const npv = tasa => -inv + flujos.reduce((a, f, i) => a + f / Math.pow(1 + tasa, i + 1), 0);
+  const van = npv(rm);
+  let tir = NaN;
+  if (inv > 0 && npv(-0.99) > 0 !== npv(5) > 0) {
+    let lo = -0.99, hi = 5;
+    for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (npv(mid) > 0) lo = mid; else hi = mid; }
+    tir = Math.pow(1 + (lo + hi) / 2, 12) - 1;
+  }
+  const ventas1 = u * pr, util1 = u * mcu - cf;
+  return {mcu, mcp, pe, peVentas: pe * pr, flujos, acum, total, roi, van, tir, payback, h, ventas1, util1,
+    margenNeto: ventas1 ? util1 / ventas1 : NaN, seguridad: u ? (u - pe) / u : NaN};
+}
+
+/* ------------------------- Render ------------------------- */
+function render() {
+  renderResumen();
+  renderQuincenas();
+  renderNumeros();
+  renderDeudas();
+  renderProyeccion();
+  renderNegocio();
+  renderListaNeg();
+}
+
+function renderResumen() {
+  const d = state.data, k = calc(d);
+  const base = Math.max(k.ing, k.gas + k.cuotas) || 1;
+  const segs = [
+    {n: "Pagos con fecha", v: k.gasFijos, c: "var(--pizarra)"},
+    {n: "Gastos del día a día", v: k.gasVar, c: "var(--gris-barra)"},
+    {n: "Cuotas de deudas", v: k.cuotas, c: "var(--rojo)"},
+    {n: k.flujo >= 0 ? "Libre para ahorrar" : "Faltante", v: Math.abs(k.flujo), c: k.flujo >= 0 ? "var(--verde)" : "var(--ambar)"}
+  ];
+  $("#resTitulo").textContent = k.ing ? `De cada $100 que entran, te quedan ${fmt$(Math.max(0, k.tasaAhorro * 100))} libres` : "Así se reparten tus ingresos cada mes";
+  $("#barra").innerHTML = segs.filter(s => s.v > 0).map(s => `<div style="width:${s.v / base * 100}%;background:${s.c}" title="${s.n}: ${fmt$(s.v)}"></div>`).join("");
+  $("#barra").setAttribute("aria-label", segs.map(s => `${s.n} ${fmt$(s.v)}`).join(", "));
+  $("#leyenda").innerHTML = segs.map(s => `<div style="--c:${s.c}"><strong>${fmt$(s.v)}</strong><span>${s.n}${k.ing ? " · $" + (s.v / k.ing * 100).toFixed(0) + " de cada $100" : ""}</span></div>`).join("");
+
+  const pr = prioridad(k);
+  $("#prioridad").className = "prioridad" + (pr.alerta ? " alerta" : "");
+  $("#prioridad").innerHTML = `<h3>Tu prioridad ahora: ${esc(pr.titulo)}</h3><p>${esc(pr.texto)}</p>`;
+
+  const filas = [
+    ["Flujo de caja libre", fmt$(k.flujo), "Mayor a $0", estado(k.flujo, 1, 0)],
+    ["Flujo en un mes difícil", fmt$(k.flujoDificil), "Mayor a $0", estado(k.flujoDificil, 1, 0)],
+    ["Tasa de ahorro", pct(k.tasaAhorro), "20% o más", estado(k.tasaAhorro, .2, .1)],
+    ["Patrimonio neto", fmt$(k.patrimonio), "Que crezca cada mes", estado(k.patrimonio, 1, 0)],
+    ["Ratio deuda/ingresos (cuotas)", pct(k.dti), "Menos de 20%", estado(k.dti, .2, .36, false)],
+    ["Deuda total en meses de ingreso", isFinite(k.deudaMesesIngreso) ? k.deudaMesesIngreso.toFixed(1).replace(".", ",") + " meses" : "—", "Menos de 6", estado(k.deudaMesesIngreso, 6, 12, false)],
+    ["Ratio de gastos fijos (pagos con fecha y cuotas)", pct(k.ratioFijos), "Menos de 50%", estado(k.ratioFijos, .5, .7, false)],
+    ["Liquidez disponible", fmt$(k.liquidez), "Dinero usable en días", ["e-n", ""]],
+    ["Meses de fondo de emergencia", k.mesesFondo === null ? "—" : k.mesesFondo.toFixed(1).replace(".", ",") + " meses", "6 meses o más", estado(k.mesesFondo, 6, 3)],
+    ["Deudas atrasadas o informales", k.urgentes.length ? `${k.urgentes.length} por ${fmt$(k.deudaUrgente)}` : "Ninguna", "Ninguna", k.urgentes.length ? ["e-r", "Riesgo"] : ["e-v", "Bien"]],
+    ["Costo real de tus deudas", k.deuda ? `${fmt$(k.interesMes)} al mes en intereses (${pct(k.tasaProm / 100)} promedio)${k.sinTasa.length ? `<br><span class="ref">${k.sinTasa.length} sin tasa conocida: el costo real es mayor</span>` : ""}` : "Sin deudas", "Lo más bajo posible", k.deuda ? estado(k.tasaProm, 8, 15, false) : ["e-v", "Bien"]],
+    ["Intereses que aún pagarás", k.deuda ? (k.mesesDeuda ? `${fmt$(k.interesRestante)} en ${k.mesesDeuda} meses` : "La deuda no baja con las cuotas actuales") : "—", "Ver plan en Deudas", k.deuda && !k.mesesDeuda ? ["e-r", "Riesgo"] : ["e-n", ""]],
+    ["Gasto no esencial", `${fmt$(k.gasNoEsen)} (${pct(k.ratioNoEsen)})`, "Menos de 10% del ingreso", estado(k.ratioNoEsen, .1, .2, false)],
+    ["Capacidad de inversión mensual", fmt$(pr.capacidad), pr.capacidad ? "Automatízala" : "Primero tu prioridad actual", ["e-n", ""]]
+  ];
+  $("#tablero").innerHTML = `<thead><tr><th>Indicador</th><th class="num">Valor</th><th>Referencia</th><th>Estado</th></tr></thead><tbody>` +
+    filas.map(f => `<tr><td>${f[0]}</td><td class="num">${f[1]}</td><td class="ref">${f[2]}</td><td>${f[3][1] ? `<span class="estado ${f[3][0]}">${f[3][1]}</span>` : ""}</td></tr>`).join("") + "</tbody>";
+
+  const noEsen = d.Gastos.filter(x => x.esencial !== "Sí" && num(x.monto) > 0).sort((a, b) => num(b.monto) - num(a.monto));
+  $("#fugas").innerHTML = noEsen.length
+    ? `<ul>${noEsen.map(x => `<li><div><strong>${esc(x.concepto)}</strong><br><span class="nota">${fmt$(num(x.monto))} al mes · ${fmt$(num(x.monto) * 12)} al año</span></div><div class="oport">En 10 años<br><strong>${fmt$(fv(num(x.monto), .07, 10))}</strong></div></li>`).join("")}</ul>`
+    : `<p class="vacio">No hay gastos marcados como no esenciales. Revisa si de verdad todos lo son.</p>`;
+
+  const h = d.Historial.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  $("#histNota").textContent = h.length < 2 ? "Guarda un cierre cada fin de mes para ver tu progreso. Necesitas al menos dos cierres para la gráfica." : `${h.length} cierres guardados. Patrimonio de ${fmt$(num(h[0].patrimonio))} a ${fmt$(num(h[h.length - 1].patrimonio))}.`;
+  $("#histWrap").classList.toggle("oculto", h.length < 2);
+  if (h.length >= 2) dibujar("hist", "#histChart", {
+    type: "line",
+    data: {labels: h.map(x => x.fecha), datasets: [
+      {label: "Patrimonio neto", data: h.map(x => num(x.patrimonio)), borderColor: colorVar("--verde"), backgroundColor: colorVar("--verde"), tension: .25},
+      {label: "Deudas", data: h.map(x => num(x.deudas)), borderColor: colorVar("--rojo"), backgroundColor: colorVar("--rojo"), tension: .25}
+    ]}
+  });
+}
+
+function renderNumeros() {
+  $("#bloques").innerHTML = Object.keys(ESQUEMAS).map(hoja => {
+    const e = ESQUEMAS[hoja], filas = state.data[hoja];
+    const total = suma(filas, x => x[e.monto]);
+    const lista = filas.length
+      ? `<ul class="lista">${filas.map(x => `<li><div class="li-txt"><strong>${esc(x[e.principal])}</strong><span>${e.detalle(x)}</span></div><div class="li-monto">${fmt$(num(x[e.monto]), 2)}</div><div class="li-acc"><button class="btn-link" data-edit="${hoja}" data-id="${esc(x.id)}">Editar</button><button class="btn-link" data-del="${hoja}" data-id="${esc(x.id)}">Borrar</button></div></li>`).join("")}</ul><div class="total"><span>Total</span><span>${fmt$(total, 2)}</span></div>`
+      : `<p class="vacio">${e.vacio}</p>`;
+    return `<div class="bloque"><div class="bloque-cab"><h2>${e.titulo}</h2><button class="btn-sec" data-add="${hoja}">Agregar ${e.singular}</button></div>${lista}</div>`;
+  }).join("");
+}
+
+function renderDeudas() {
+  const ds = state.data.Deudas.filter(x => num(x.saldo) > 0);
+  if (!ds.length) {
+    $("#tablaDeudas").innerHTML = `<tbody><tr><td class="vacio">No tienes deudas registradas. Si las tienes, agrégalas en Números.</td></tr></tbody>`;
+    $("#compDeudas").innerHTML = ""; $("#ordenDeudas").textContent = "";
+    return;
+  }
+  $("#tablaDeudas").innerHTML = `<thead><tr><th>Deuda</th><th class="num">Saldo</th><th class="num">Tasa anual</th><th class="num">Pagas</th><th class="num">Interés este mes</th><th class="num">Termina en</th><th class="num">Intereses restantes</th><th class="num">Para salir en 12 / 24 meses</th></tr></thead><tbody>` +
+    ds.map(x => {
+      const s = simularDeudas([x], 0, "actual");
+      const ti = tasaInfo(x), im = num(x.saldo) * ti.t / 1200;
+      const avisos = [];
+      if (x.estado && x.estado !== "Al día") avisos.push(`${esc(x.estado)}${num(x.meses_atraso) ? ` hace ${num(x.meses_atraso)} meses` : ""}: negocia un convenio de pago.`);
+      if (x.tipo === "Prestamista informal (chulco)") avisos.push("Deuda informal: prioridad máxima.");
+      if (!s.meses) avisos.push(num(x.cuota) ? "Lo que pagas no cubre los intereses: el saldo nunca baja." : (ti.t ? `No le estás abonando: crece ${fmt$(im)} al mes.` : "No le estás abonando: no se termina de pagar."));
+      if (x.cuota_tipo === "Libre" && num(x.pago_minimo) && num(x.cuota) > 0 && num(x.cuota) <= num(x.pago_minimo) * 1.05) avisos.push("Pagar solo el mínimo alarga la deuda por años.");
+      if (ti.fuente === "desconocida") avisos.push("Sin tasa: pídela al acreedor para calcular su costo real.");
+      return `<tr><td>${esc(x.nombre)}${avisos.map(a => `<br><span class="aviso">${a}</span>`).join("")}</td><td class="num">${fmt$(num(x.saldo))}</td><td class="num">${ti.fuente === "desconocida" ? "—" : pct(ti.t / 100) + (ti.fuente === "calculada" ? `<br><span class="nota">calculada</span>` : "")}</td><td class="num">${fmt$(num(x.cuota))}${x.cuota_tipo === "Variable" ? `<br><span class="nota">${fmt$(bajo(x, "Deudas"))} a ${fmt$(alto(x, "Deudas"))}</span>` : ""}</td><td class="num">${fmt$(im, 2)}</td><td class="num">${s.meses ? s.meses + " meses" : "—"}</td><td class="num">${s.meses ? fmt$(s.interes) : "—"}</td><td class="num">${fmt$(pmt(num(x.saldo), ti.t, 12))} / ${fmt$(pmt(num(x.saldo), ti.t, 24))}</td></tr>`;
+    }).join("") + "</tbody>";
+
+  const extra = num($("#extraDeuda").value);
+  const filas = [
+    {n: "Como vas (sin extra)", s: simularDeudas(ds, 0, "actual")},
+    {n: `Avalancha con ${fmt$(extra)} extra`, s: simularDeudas(ds, extra, "avalancha")},
+    {n: `Bola de nieve con ${fmt$(extra)} extra`, s: simularDeudas(ds, extra, "bola")}
+  ];
+  const base = filas[0].s;
+  const validas = filas.filter(f => f.s.meses);
+  const mejor = validas.length ? validas.reduce((a, b) => (b.s.interes < a.s.interes - 0.5 ? b : a)) : null;
+  $("#compDeudas").innerHTML = `<thead><tr><th>Estrategia</th><th class="num">Libre de deudas</th><th class="num">Intereses totales</th><th class="num">Ahorro vs. como vas</th></tr></thead><tbody>` +
+    filas.map(f => `<tr class="${f === mejor && f !== filas[0] ? "fila-mejor" : ""}"><td>${f.n}</td><td class="num">${f.s.meses ? `<strong>${f.s.meses} meses</strong><br><span class="nota">${mesesA(f.s.meses)}</span>` : "No termina"}</td><td class="num">${f.s.meses ? fmt$(f.s.interes) : "—"}</td><td class="num">${f !== filas[0] && f.s.meses && base.meses ? fmt$(base.interes - f.s.interes) + `<br><span class="nota">${base.meses - f.s.meses} meses antes</span>` : "—"}</td></tr>`).join("") + "</tbody>";
+  const av = filas[1].s;
+  $("#ordenDeudas").textContent = (extra > 0 && av.orden.length ? "Orden con avalancha: " + av.orden.map(o => `${o.n} (mes ${o.mes})`).join(", ") + ". Al terminar una deuda, su cuota se suma a la siguiente." : "Prueba con un pago extra para ver cuánto tiempo e intereses te ahorras.") +
+    (ds.some(urgente) ? " En ambos métodos, las deudas atrasadas e informales van primero." : "") +
+    (ds.some(x => tasaInfo(x).fuente === "desconocida") ? " Las deudas sin tasa se simulan sin intereses, así que los plazos reales serán más largos." : "");
+}
+
+function renderProyeccion() {
+  const d = state.data, k = calc(d);
+  const anios = num($("#horizonte").value) || 10;
+  const inf = num($("#inflacion").value);
+  const esc2 = proyectar(d, k, anios, inf);
+  dibujar("proy", "#proyChart", {
+    type: "line",
+    data: {labels: Array.from({length: anios + 1}, (_, i) => i === 0 ? "Hoy" : "Año " + i),
+      datasets: esc2.map(e => ({label: e.n, data: e.puntos, borderColor: e.color, backgroundColor: e.color, tension: .25, pointRadius: anios > 10 ? 0 : 3}))}
+  });
+  $("#tablaProy").innerHTML = `<thead><tr><th>Escenario</th><th class="num">Patrimonio en ${anios} años (dólares de hoy)</th><th class="num">Valor nominal</th><th class="num">Total que aportarías</th></tr></thead><tbody>` +
+    esc2.map(e => `<tr><td>${e.n}<br><span class="nota">${e.ap * 100}% del flujo libre al ${e.r * 100}% anual</span></td><td class="num"><strong>${fmt$(e.real)}</strong></td><td class="num">${fmt$(e.nominal)}</td><td class="num">${fmt$(e.aportado)}</td></tr>`).join("") + "</tbody>";
+}
+
+function renderNegocio() {
+  if (!$("#camposNeg").children.length) {
+    $("#camposNeg").innerHTML = CAMPOS_NEG.map(c => campoHTML(c, negActual[c.k], "neg-")).join("");
+  }
+  const r = evaluarNegocio(negActual);
+  const meses = v => v === null ? `No se recupera en ${r.h} meses` : v.toFixed(1).replace(".", ",") + " meses";
+  const items = [
+    ["Margen de contribución", `${fmt$(r.mcu, 2)} · ${pct(r.mcp)}`],
+    ["Punto de equilibrio", isFinite(r.pe) ? `${Math.ceil(r.pe).toLocaleString("es-EC")} u/mes` : "El precio no cubre el costo"],
+    ["Ventas de equilibrio", isFinite(r.pe) ? fmt$(r.peVentas) + "/mes" : "—"],
+    ["Utilidad del mes 1", fmt$(r.util1)],
+    ["Margen neto mes 1", pct(r.margenNeto)],
+    ["Margen de seguridad", pct(r.seguridad)],
+    [`Flujo acumulado (${r.h} meses)`, fmt$(r.total)],
+    ["ROI del periodo", pct(r.roi)],
+    ["Recuperación de la inversión", meses(r.payback)],
+    ["VAN", fmt$(r.van)],
+    ["TIR anual", pct(r.tir)]
+  ];
+  $("#resNeg").innerHTML = items.map(i => `<div><span>${i[0]}</span><strong>${i[1]}</strong></div>`).join("");
+  dibujar("neg", "#negChart", {
+    type: "bar",
+    data: {labels: r.acum.map((_, i) => "M" + (i + 1)),
+      datasets: [{label: "Flujo acumulado (incluye inversión)", data: r.acum, backgroundColor: r.acum.map(v => v >= 0 ? colorVar("--verde") : colorVar("--rojo"))}]}
+  });
+}
+
+function renderListaNeg() {
+  const ps = state.data.Proyectos;
+  $("#listaNeg").innerHTML = ps.length
+    ? `<ul class="lista">${ps.map(p => { const r = evaluarNegocio(p); return `<li><div class="li-txt"><strong>${esc(p.nombre || "Sin nombre")}</strong><span>Inversión ${fmt$(num(p.inversion))} · ROI ${pct(r.roi)} · recupera en ${r.payback === null ? "más de " + r.h + " meses" : r.payback.toFixed(1).replace(".", ",") + " meses"}</span></div><div></div><div class="li-acc"><button class="btn-link" data-abrirneg="${esc(p.id)}">Abrir</button><button class="btn-link" data-del="Proyectos" data-id="${esc(p.id)}">Borrar</button></div></li>`; }).join("")}</ul>`
+    : `<p class="vacio">Aún no guardas proyectos. Los que guardes también los verá tu CFO.</p>`;
+}
+
+function colorVar(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+function dibujar(id, sel, cfg) {
+  if (typeof Chart === "undefined") return;
+  if (charts[id]) charts[id].destroy();
+  const tinta = colorVar("--suave"), linea = colorVar("--linea");
+  cfg.options = {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: {mode: "index", intersect: false},
+    plugins: {legend: {labels: {color: tinta, boxWidth: 12}}, tooltip: {callbacks: {label: c => `${c.dataset.label}: ${fmt$(c.parsed.y)}`}}},
+    scales: {
+      x: {ticks: {color: tinta, maxRotation: 0, autoSkip: true}, grid: {display: false}},
+      y: {ticks: {color: tinta, callback: v => fmt$(v)}, grid: {color: linea}}
+    }
+  };
+  charts[id] = new Chart($(sel), cfg);
+}
+
+/* ------------------------- Formularios ------------------------- */
+function campoHTML(c, valor, pref = "f-") {
+  const v = valor ?? "";
+  const ayuda = c.ayuda ? `<small>${c.ayuda}</small>` : "";
+  const attrs = (c.si ? ` data-si="${esc(c.si.join("="))}"` : "") + (c.lv ? ` data-lvk="${c.lv.k}"` : "");
+  const etiqueta = c.lv ? `<span data-lbl="">${c.l}</span>` + Object.entries(c.lv).filter(([k]) => k !== "k").map(([v, t]) => `<span data-lbl="${esc(v)}">${t}</span>`).join("") : c.l;
+  if (c.t === "sel") return `<label class="campo"${attrs}>${etiqueta}${ayuda}<select id="${pref}${c.k}" data-k="${c.k}">${c.o.map(o => { const [val, txt] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(v) === val ? "selected" : ""}>${txt}</option>`; }).join("")}</select></label>`;
+  return `<label class="campo"${attrs}>${etiqueta}${ayuda}<input id="${pref}${c.k}" data-k="${c.k}" type="${c.t === "num" ? "number" : "text"}" ${c.t === "num" ? 'step="any" inputmode="decimal"' : ""} value="${esc(v)}" placeholder="${esc(c.ph || "")}"></label>`;
+}
+
+function aplicarCondiciones(cont) {
+  const val = k => cont.querySelector(`[data-k="${k}"]`)?.value;
+  cont.querySelectorAll("[data-si]").forEach(el => {
+    const [k, v] = el.dataset.si.split("=");
+    const ok = v.startsWith("!") ? val(k) !== v.slice(1) : val(k) === v;
+    el.classList.toggle("oculto", !ok);
+  });
+  cont.querySelectorAll("[data-lvk]").forEach(el => {
+    const v = val(el.dataset.lvk), spans = [...el.querySelectorAll("[data-lbl]")];
+    const hay = spans.some(sp => sp.dataset.lbl === v && v !== "");
+    spans.forEach(sp => sp.classList.toggle("oculto", hay ? sp.dataset.lbl !== v : sp.dataset.lbl !== ""));
+  });
+}
+$("#dlgCampos").addEventListener("change", () => aplicarCondiciones($("#dlgCampos")));
+
+function abrirEditor(hoja, id) {
+  const e = ESQUEMAS[hoja];
+  const fila = id ? state.data[hoja].find(x => String(x.id) === String(id)) || {} : {};
+  $("#dlgTitulo").textContent = (id ? "Editar " : "Agregar ") + e.singular;
+  $("#dlgCampos").innerHTML = e.campos.map(c => campoHTML(c, fila[c.k])).join("");
+  aplicarCondiciones($("#dlgCampos"));
+  $("#dlgError").textContent = "";
+  $("#dlg").dataset.hoja = hoja;
+  $("#dlg").dataset.id = id || "";
+  $("#dlg").showModal();
+  setTimeout(() => $("#dlgCampos input")?.focus(), 30);
+}
+
+$("#dlgForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const hoja = $("#dlg").dataset.hoja, id = $("#dlg").dataset.id;
+  const e = ESQUEMAS[hoja];
+  const fila = {id: id || uid()};
+  for (const c of e.campos) {
+    const el = $("#f-" + c.k);
+    const v = el.closest(".campo").classList.contains("oculto") ? "" : el.value.trim();
+    if (c.req && v === "") { $("#dlgError").textContent = `Completa el campo «${c.l}».`; return; }
+    fila[c.k] = c.t === "num" ? (v === "" ? "" : num(v)) : v;
+  }
+  const vc = VAR[hoja];
+  if (vc) {
+    const m = fila[vc.m], mn = fila[vc.m + "_min"], mx = fila[vc.m + "_max"];
+    if (fila[vc.t] === "Variable") {
+      if (m === "" && mn === "" && mx === "") { $("#dlgError").textContent = "Pon al menos el mes bajo y el mes alto."; return; }
+      if (mn !== "" && mx !== "" && mn > mx) { $("#dlgError").textContent = "El mes bajo no puede ser mayor que el mes alto."; return; }
+      if (m === "") fila[vc.m] = mn !== "" && mx !== "" ? Math.round((mn + mx) / 2 * 100) / 100 : (mn !== "" ? mn : mx);
+    } else if (fila[vc.t] === "Libre") { if (m === "") fila[vc.m] = 0; }
+    else if (m === "") { $("#dlgError").textContent = "Completa el monto."; return; }
+  }
+  const lista = state.data[hoja];
+  const idx = lista.findIndex(x => String(x.id) === String(fila.id));
+  const antes = idx >= 0 ? lista[idx] : null;
+  if (idx >= 0) lista[idx] = fila; else lista.push(fila);
+  $("#dlg").close();
+  render();
+  try { await api("guardar", {hoja, fila}); toast("Guardado"); }
+  catch (err) {
+    if (antes) lista[idx] = antes; else lista.splice(lista.indexOf(fila), 1);
+    render(); toast("No se guardó: " + err.message);
+  }
+});
+$("#dlgCancelar").addEventListener("click", () => $("#dlg").close());
+
+async function borrar(hoja, id) {
+  const lista = state.data[hoja];
+  const idx = lista.findIndex(x => String(x.id) === String(id));
+  if (idx < 0) return;
+  const nombre = lista[idx].concepto || lista[idx].nombre || "este registro";
+  if (!confirm(`¿Borrar «${nombre}»? Se elimina también de tu hoja.`)) return;
+  const [fila] = lista.splice(idx, 1);
+  render();
+  try { await api("borrar", {hoja, id}); toast("Borrado"); }
+  catch (err) { lista.splice(idx, 0, fila); render(); toast("No se borró: " + err.message); }
+}
+
+/* ------------------------- Negocios ------------------------- */
+$("#camposNeg").addEventListener("input", ev => {
+  const k = ev.target.dataset.k; if (!k) return;
+  const c = CAMPOS_NEG.find(x => x.k === k);
+  negActual[k] = c.t === "num" ? num(ev.target.value) : ev.target.value;
+  renderNegocio();
+});
+$("#btnNuevoNeg").addEventListener("click", () => { negActual = {...NEG_VACIO}; $("#camposNeg").innerHTML = ""; renderNegocio(); });
+$("#btnGuardarNeg").addEventListener("click", async () => {
+  if (!String(negActual.nombre || "").trim()) { toast("Ponle un nombre al proyecto para guardarlo."); $("#neg-nombre").focus(); return; }
+  const fila = {...negActual, id: negActual.id || uid(), fecha: hoyISO()};
+  negActual.id = fila.id;
+  const lista = state.data.Proyectos;
+  const idx = lista.findIndex(x => String(x.id) === String(fila.id));
+  if (idx >= 0) lista[idx] = fila; else lista.push(fila);
+  renderListaNeg();
+  try { await api("guardar", {hoja: "Proyectos", fila}); toast("Proyecto guardado"); }
+  catch (err) { toast("No se guardó: " + err.message); }
+});
+$("#btnAnalizarNeg").addEventListener("click", () => {
+  const r = evaluarNegocio(negActual), p = negActual;
+  const txt = `Analiza este proyecto de negocio "${p.nombre || "sin nombre"}". Supuestos: inversión inicial ${fmt$(num(p.inversion))}, precio ${fmt$(num(p.precio), 2)}, costo variable ${fmt$(num(p.costo_var), 2)} por unidad, ${num(p.unidades)} unidades al mes, costos fijos ${fmt$(num(p.costos_fijos))} al mes, crecimiento ${num(p.crecimiento)}% mensual, horizonte ${r.h} meses, rentabilidad mínima exigida ${num(p.tasa_desc)}% anual.
+Resultados calculados: margen de contribución ${fmt$(r.mcu, 2)} (${pct(r.mcp)}), punto de equilibrio ${isFinite(r.pe) ? Math.ceil(r.pe) + " unidades al mes" : "no alcanzable"}, utilidad mes 1 ${fmt$(r.util1)}, ROI ${pct(r.roi)}, VAN ${fmt$(r.van)}, TIR anual ${pct(r.tir)}, recuperación ${r.payback === null ? "no se recupera en el horizonte" : r.payback.toFixed(1) + " meses"}.
+¿Vale la pena dado mi situación financiera actual? ¿Qué supuestos son los más riesgosos y qué escenarios conservador, moderado y agresivo ves?`;
+  irA("cfo");
+  $("#entrada").value = txt;
+  ajustarAltura();
+  $("#entrada").focus();
+});
+
+/* ------------------------- CFO chat ------------------------- */
+function md(src) {
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const lines = String(src).split("\n");
+  const out = []; let lista = null, para = [];
+  const cerrarP = () => { if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; } };
+  const cerrarL = () => { if (lista) { out.push(`</${lista}>`); lista = null; } };
+  const celdas = r => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim(); let m;
+    if (!t) { cerrarP(); cerrarL(); continue; }
+    if (t.startsWith("|") && i + 1 < lines.length && /^\|?\s*:?-{2,}/.test(lines[i + 1].trim())) {
+      cerrarP(); cerrarL();
+      const cab = celdas(t); i++;
+      const filas = [];
+      while (i + 1 < lines.length && lines[i + 1].trim().startsWith("|")) { i++; filas.push(celdas(lines[i])); }
+      out.push(`<div class="tabla-scroll"><table><thead><tr>${cab.map(h => `<th>${inline(h)}</th>`).join("")}</tr></thead><tbody>${filas.map(f => `<tr>${f.map(c => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+      continue;
+    }
+    if ((m = t.match(/^(#{1,4})\s+(.*)$/))) { cerrarP(); cerrarL(); const n = Math.min(4, m[1].length + 1); out.push(`<h${n}>${inline(m[2])}</h${n}>`); continue; }
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) { cerrarP(); cerrarL(); out.push("<hr>"); continue; }
+    if ((m = t.match(/^[-*•]\s+(.*)$/))) { cerrarP(); if (lista !== "ul") { cerrarL(); out.push("<ul>"); lista = "ul"; } out.push(`<li>${inline(m[1])}</li>`); continue; }
+    if ((m = t.match(/^\d+[.)]\s+(.*)$/))) { cerrarP(); if (lista !== "ol") { cerrarL(); out.push("<ol>"); lista = "ol"; } out.push(`<li>${inline(m[1])}</li>`); continue; }
+    cerrarL(); para.push(t);
+  }
+  cerrarP(); cerrarL();
+  return out.join("");
+}
+
+function renderChat(pensando = false) {
+  const c = state.data.Chat;
+  $("#mensajes").innerHTML = (c.length ? c.map(m => m.rol === "user"
+      ? `<div class="msg user">${esc(m.texto)}</div>`
+      : `<div class="msg assistant">${md(m.texto)}</div>`).join("")
+    : `<p class="vacio">Empieza con una de las preguntas de arriba o escribe la tuya.</p>`)
+    + (pensando ? `<div class="msg assistant pensando">Revisando tus números…</div>` : "");
+}
+
+function construirContexto() {
+  const d = state.data, k = calc(d), pr = prioridad(k);
+  const limpio = arr => arr.map(({id, ...r}) => r);
+  const r2 = v => isFinite(v) ? Math.round(v * 100) / 100 : null;
+  return JSON.stringify({
+    fecha: hoyISO(), pais: "Ecuador (dolarizado, USD)", nombre: state.config.nombre || "",
+    inflacion_anual_supuesta_pct: num($("#inflacion").value),
+    ingresos_mensuales: limpio(d.Ingresos), gastos_mensuales: limpio(d.Gastos), deudas: limpio(d.Deudas), activos: limpio(d.Activos),
+    indicadores: {
+      ingreso_mensual: r2(k.ing), gasto_mensual: r2(k.gas), gastos_fijos: r2(k.gasFijos), gastos_esenciales: r2(k.gasEsen), gastos_no_esenciales: r2(k.gasNoEsen),
+      cuotas_deuda_mensual: r2(k.cuotas), flujo_caja_libre: r2(k.flujo), tasa_ahorro: r2(k.tasaAhorro), patrimonio_neto: r2(k.patrimonio),
+      activos_totales: r2(k.activos), deuda_total: r2(k.deuda), ratio_deuda_ingresos_cuotas: r2(k.dti), ratio_gastos_fijos: r2(k.ratioFijos),
+      liquidez_disponible: r2(k.liquidez), meses_fondo_emergencia: r2(k.mesesFondo), interes_mensual_deudas: r2(k.interesMes),
+      tasa_promedio_deudas_pct: r2(k.tasaProm), intereses_restantes_con_cuotas_actuales: r2(k.interesRestante), meses_para_salir_de_deudas: k.mesesDeuda,
+      flujo_mes_dificil: r2(k.flujoDificil), deudas_que_no_bajan: k.sinFin, prioridad_calculada_por_la_app: pr.titulo, capacidad_inversion_sugerida: r2(pr.capacidad)
+    },
+    flujo_por_cobro: (quincenas(d) || []).map(p => ({cobro: p.nombre, dia_cobro: p.dia, cubre_pagos_hasta_dia: p.hasta, entra: r2(p.entra), sale: r2(p.sale), queda: r2(p.entra - p.sale), entra_mes_bajo: r2(p.entraBajo), sale_mes_alto: r2(p.saleAlto), queda_mes_dificil: r2(p.entraBajo - p.saleAlto)})),
+    deudas_analisis: d.Deudas.filter(x => num(x.saldo) > 0).map(x => { const ti = tasaInfo(x); return {deuda: x.nombre, tasa_usada_pct: ti.fuente === "desconocida" ? null : r2(ti.t), origen_tasa: ti.fuente, cuota_para_salir_en_12_meses: r2(pmt(num(x.saldo), ti.t, 12)), cuota_para_salir_en_24_meses: r2(pmt(num(x.saldo), ti.t, 24)), atrasada_o_informal: urgente(x)}; }),
+    proyectos_guardados: limpio(d.Proyectos),
+    historial_cierres: d.Historial.slice(-12)
+  });
+}
+
+async function enviar(texto) {
+  texto = texto.trim(); if (!texto) return;
+  const chat = state.data.Chat;
+  chat.push({rol: "user", texto});
+  $("#entrada").value = ""; ajustarAltura();
+  $("#btnEnviar").disabled = true;
+  renderChat(true); bajar();
+  try {
+    const mensajes = chat.slice(-20).map(m => ({role: m.rol, content: m.texto}));
+    const j = await api("chat", {mensajes, contexto: construirContexto()});
+    chat.push({rol: "assistant", texto: j.texto});
+  } catch (err) {
+    chat.pop();
+    $("#entrada").value = texto; ajustarAltura();
+    toast(err.message);
+  }
+  $("#btnEnviar").disabled = false;
+  renderChat(); bajar();
+}
+function bajar() { requestAnimationFrame(() => window.scrollTo({top: document.body.scrollHeight})); }
+function ajustarAltura() { const t = $("#entrada"); t.style.height = "auto"; t.style.height = Math.min(180, t.scrollHeight) + "px"; }
+
+$("#btnEnviar").addEventListener("click", () => enviar($("#entrada").value));
+$("#entrada").addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && !matchMedia("(max-width:820px)").matches) { ev.preventDefault(); enviar($("#entrada").value); } });
+$("#entrada").addEventListener("input", ajustarAltura);
+$("#chips").addEventListener("click", ev => { if (ev.target.tagName === "BUTTON" && !$("#btnEnviar").disabled) enviar(ev.target.textContent); });
+$("#btnBorrarChat").addEventListener("click", async () => {
+  if (!state.data.Chat.length || !confirm("¿Borrar toda la conversación? También se borra de tu hoja.")) return;
+  const copia = state.data.Chat.slice();
+  state.data.Chat = []; renderChat();
+  try { await api("borrarChat"); } catch (err) { state.data.Chat = copia; renderChat(); toast(err.message); }
+});
+
+/* ------------------------- Navegación y eventos ------------------------- */
+function irA(vista) {
+  document.querySelectorAll(".vista").forEach(v => v.classList.toggle("activa", v.id === "v-" + vista));
+  document.querySelectorAll(".nav [data-vista]").forEach(b => b.toggleAttribute("aria-current", b.dataset.vista === vista));
+  document.querySelectorAll(".nav [aria-current]").forEach(b => b.setAttribute("aria-current", "page"));
+  if (vista === "cfo") { renderChat(); bajar(); } else window.scrollTo({top: 0});
+  Object.values(charts).forEach(c => c.resize());
+}
+
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.vista) irA(b.dataset.vista);
+  else if (b.dataset.add) abrirEditor(b.dataset.add);
+  else if (b.dataset.edit) abrirEditor(b.dataset.edit, b.dataset.id);
+  else if (b.dataset.del) borrar(b.dataset.del, b.dataset.id);
+  else if (b.dataset.abrirneg) {
+    const p = state.data.Proyectos.find(x => String(x.id) === b.dataset.abrirneg);
+    if (p) { negActual = {...NEG_VACIO, ...p}; $("#camposNeg").innerHTML = ""; renderNegocio(); window.scrollTo({top: 0, behavior: "smooth"}); }
+  }
+});
+
+$("#extraDeuda").addEventListener("input", renderDeudas);
+$("#horizonte").addEventListener("change", renderProyeccion);
+let tInf;
+$("#inflacion").addEventListener("input", () => {
+  renderProyeccion();
+  clearTimeout(tInf);
+  tInf = setTimeout(() => api("config", {valores: {inflacion: num($("#inflacion").value)}}).catch(() => {}), 800);
+});
+
+$("#btnFoto").addEventListener("click", async () => {
+  const k = calc(state.data);
+  const fila = {fecha: hoyISO(), ingresos: k.ing, gastos: k.gas, cuotas: k.cuotas, flujo_libre: k.flujo, activos: k.activos, deudas: k.deuda, patrimonio: k.patrimonio};
+  state.data.Historial.push(fila); renderResumen();
+  try { await api("foto", {fila}); toast("Cierre del mes guardado"); }
+  catch (err) { state.data.Historial.pop(); renderResumen(); toast("No se guardó: " + err.message); }
+});
+
+let toastT;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("ver"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("ver"), 3200); }
+
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", render);
+
+/* ------------------------- Entrada ------------------------- */
+async function entrar(pin) {
+  PIN = pin;
+  $("#btnEntrar").disabled = true; $("#btnEntrar").textContent = "Cargando…"; $("#pinError").textContent = "";
+  try {
+    const j = await api("cargar");
+    const base = {Ingresos: [], Gastos: [], Deudas: [], Activos: [], Proyectos: [], Historial: [], Chat: []};
+    state.data = {...base, ...JSON.parse(JSON.stringify(j.data))};
+    state.config = j.config || {};
+    if (state.config.inflacion !== undefined && state.config.inflacion !== "") $("#inflacion").value = num(state.config.inflacion);
+    $("#saludo").textContent = state.config.nombre ? "de " + state.config.nombre : "";
+    try { sessionStorage.setItem("cfo_pin", pin); } catch (e) {}
+    $("#candado").classList.add("oculto");
+    $("#app").classList.remove("oculto");
+    $("#avisoDemo").classList.toggle("oculto", !DEMO);
+    const k = calc(state.data);
+    $("#extraDeuda").value = k.flujo > 0 ? Math.min(100, Math.floor(k.flujo / 10) * 10) : 0;
+    render();
+  } catch (err) {
+    $("#pinError").textContent = err.message === "PIN incorrecto" ? "PIN incorrecto. Revisa la fila «pin» de la hoja Config." : err.message;
+    try { sessionStorage.removeItem("cfo_pin"); } catch (e) {}
+  }
+  $("#btnEntrar").disabled = false; $("#btnEntrar").textContent = "Entrar";
+}
+
+$("#btnEntrar").addEventListener("click", () => entrar($("#pin").value.trim()));
+$("#pin").addEventListener("keydown", ev => { if (ev.key === "Enter") entrar($("#pin").value.trim()); });
+$("#btnSalir").addEventListener("click", () => { try { sessionStorage.removeItem("cfo_pin"); } catch (e) {} location.reload(); });
+
+(function inicio() {
+  if (DEMO) { entrar("demo"); return; }
+  let guardado = null;
+  try { guardado = sessionStorage.getItem("cfo_pin"); } catch (e) {}
+  if (guardado) entrar(guardado); else $("#pin").focus();
+})();
+</script>
+</body>
+</html>
