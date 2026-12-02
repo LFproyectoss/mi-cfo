@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Spectral:wght@500;600;700&display=swap" rel="stylesheet">
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" onload="window.render && state && render()"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 :root{
   --papel:#F2F5F3; --superficie:#FFFFFF; --tinta:#17221E; --suave:#5B6863; --linea:#D5DCD8;
@@ -483,12 +483,7 @@ let negActual = {...NEG_VACIO};
 /* ------------------------- API ------------------------- */
 async function api(accion, extra = {}) {
   if (DEMO) return demoApi(accion, extra);
-  const ctrl = new AbortController();
-  const limite = setTimeout(() => ctrl.abort(), accion === "chat" ? 120000 : 30000);
-  let r;
-  try { r = await fetch(API_URL, {method: "POST", body: JSON.stringify({accion, pin: PIN, ...extra}), signal: ctrl.signal}); }
-  catch (e) { throw new Error(e.name === "AbortError" ? "La hoja tardó demasiado en responder. Prueba de nuevo; si se repite, revisa la implementación del Apps Script." : "No se pudo conectar con la hoja. Revisa la URL y que el acceso sea «Cualquier usuario»."); }
-  finally { clearTimeout(limite); }
+  const r = await fetch(API_URL, {method: "POST", body: JSON.stringify({accion, pin: PIN, ...extra})});
   if (!r.ok) throw new Error("No se pudo conectar con la hoja (" + r.status + ").");
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || "Error desconocido");
@@ -1191,7 +1186,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", render);
 /* ------------------------- Entrada ------------------------- */
 async function entrar(pin) {
   PIN = pin;
-  $("#btnEntrar").disabled = true; $("#btnEntrar").textContent = "Cargando…"; $("#pinError").textContent = "";
+  $("#btnEntrar").disabled = true; $("#pinError").textContent = "";
   try {
     const j = await api("cargar");
     const base = {Ingresos: [], Gastos: [], Deudas: [], Activos: [], Proyectos: [], Historial: [], Chat: []};
@@ -1210,7 +1205,7 @@ async function entrar(pin) {
     $("#pinError").textContent = err.message === "PIN incorrecto" ? "PIN incorrecto. Revisa la fila «pin» de la hoja Config." : err.message;
     try { sessionStorage.removeItem("cfo_pin"); } catch (e) {}
   }
-  $("#btnEntrar").disabled = false; $("#btnEntrar").textContent = "Entrar";
+  $("#btnEntrar").disabled = false;
 }
 
 $("#btnEntrar").addEventListener("click", () => entrar($("#pin").value.trim()));
