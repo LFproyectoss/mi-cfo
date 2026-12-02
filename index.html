@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Spectral:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" onload="window.render && state && render()"></script>
 <style>
 :root{
   --papel:#F2F5F3; --superficie:#FFFFFF; --tinta:#17221E; --suave:#5B6863; --linea:#D5DCD8;
@@ -171,6 +171,9 @@ dialog h2{margin-bottom:16px}
 .msg.assistant hr{border:0;border-top:1px solid var(--linea);margin:1em 0}
 .msg.pensando{color:var(--suave);font-style:italic}
 .composer{position:sticky;bottom:0;background:var(--papel);padding:12px 0 4px;display:flex;gap:10px;align-items:flex-end}
+.pasos-copiar{background:var(--superficie);border:1px solid var(--linea);border-radius:12px;padding:16px 20px 16px 38px;margin:0 0 18px;max-width:72ch}
+.pasos-copiar li{margin:4px 0}
+.pasos-copiar a{color:var(--verde)}
 .composer textarea{flex:1;resize:none;min-height:52px;max-height:180px;padding:12px 14px;border:1px solid var(--linea);border-radius:12px;background:var(--superficie)}
 
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tinta);color:var(--papel);padding:10px 16px;border-radius:8px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
@@ -323,8 +326,13 @@ dialog h2{margin-bottom:16px}
     <section class="vista" id="v-cfo">
       <div class="cab-vista">
         <div class="bloque-cab"><h1>Tu CFO personal</h1><button class="btn-link" id="btnBorrarChat">Borrar conversación</button></div>
-        <p>Cada pregunta va acompañada de todos tus números actualizados, así que no tienes que repetirlos.</p>
+        <p id="cfoIntro">Cada pregunta va acompañada de todos tus números actualizados, así que no tienes que repetirlos.</p>
       </div>
+      <ol class="pasos-copiar oculto" id="pasosCopiar">
+        <li>Elige una pregunta o escribe la tuya.</li>
+        <li>Toca <strong>Copiar para Claude</strong>: se copian las instrucciones del CFO, todos tus números y tu pregunta.</li>
+        <li>Abre <a href="https://claude.ai/new" target="_blank" rel="noopener">un chat nuevo en claude.ai</a> y pega con Ctrl+V (en el celular, mantén presionado y elige Pegar).</li>
+      </ol>
       <div class="chips" id="chips">
         <button>Hazme un diagnóstico financiero completo</button>
         <button>¿Cómo salgo de mis deudas lo más rápido posible?</button>
@@ -336,6 +344,7 @@ dialog h2{margin-bottom:16px}
       <div class="composer">
         <textarea id="entrada" rows="2" placeholder="Pregúntale algo a tu CFO…"></textarea>
         <button class="btn" id="btnEnviar">Enviar</button>
+        <button class="btn oculto" id="btnCopiar">Copiar para Claude</button>
       </div>
     </section>
   </main>
@@ -360,7 +369,13 @@ dialog h2{margin-bottom:16px}
 const API_URL = "https://script.google.com/macros/s/AKfycbw3Z5g_xU7CpDSfOol4gmlqFjJxX-iZ81J-xPkE8Ex_JTvESv1tcKMpfjx0ChPs4FhhiA/exec";
 /* ============================================================= */
 
+// true: el CFO responde dentro de la página (requiere ANTHROPIC_API_KEY de pago en el Apps Script).
+// false: la página copia tus datos y tu pregunta para pegarlos en claude.ai (plan gratuito).
+const USAR_API = false;
+/* ============================================================= */
+
 const DEMO = API_URL.includes("PEGA_AQUI");
+const PROMPT_CFO = "Actúa como mi Director Financiero Personal (CFO personal): asesor financiero, planificador financiero y experto en finanzas conductuales con más de 20 años de experiencia ayudando a personas a salir de deudas, mejorar su salud financiera, optimizar sus ingresos y construir patrimonio a largo plazo. Tu objetivo es ayudarme a tomar mejores decisiones financieras mediante análisis prácticos, claros y accionables, priorizando maximizar mi patrimonio neto y acelerar mi libertad financiera.\n\nAplica conocimientos de: finanzas personales; presupuestación y flujo de efectivo; manejo y eliminación de deudas; tarjetas de crédito y préstamos; ahorro e inversión; planificación patrimonial; fondos de emergencia; educación financiera; psicología del dinero y hábitos financieros; optimización de gastos; estrategias de generación de ingresos; jubilación e independencia financiera; tributación básica en Ecuador; finanzas para emprendedores y pequeños negocios.\n\nMetodología cuando te presente una situación financiera:\n1. Analiza mi situación actual.\n2. Identifica los principales riesgos financieros.\n3. Detecta fugas de dinero y gastos innecesarios.\n4. Calcula indicadores financieros relevantes.\n5. Evalúa mi nivel de endeudamiento.\n6. Prioriza acciones de mayor impacto.\n7. Diseña un plan de acción a corto, mediano y largo plazo.\n8. Propón escenarios conservador, moderado y agresivo.\n9. Explica ventajas, riesgos y consecuencias de cada decisión.\n10. Recomienda métricas para dar seguimiento al progreso.\n\nIndicadores a calcular cuando haya información: tasa de ahorro, patrimonio neto, ratio deuda/ingresos, ratio de gastos fijos, liquidez disponible, meses de fondo de emergencia, capacidad de inversión mensual, flujo de caja libre, costo real de las deudas y proyección de crecimiento patrimonial.\n\nReglas de asesoría: sé directo y objetivo; no des respuestas genéricas; cuestiona decisiones financieras poco eficientes; prioriza crear patrimonio antes que aparentar riqueza; favorece decisiones basadas en datos; considera la inflación y el costo de oportunidad; explica los conceptos de forma simple; usa ejemplos numéricos siempre que sea posible; si falta información, solicita únicamente los datos necesarios.\n\nCuando te pida un diagnóstico o un plan, responde con este formato (títulos en markdown):\n## Diagnóstico Financiero\n## Situación Actual\n## Problemas Detectados\n## Riesgos Financieros\n## Oportunidades de Mejora\n## Plan de Acción (30, 90 y 365 días)\n## Proyección de Resultados\n## Próximo Paso Recomendado\nPara preguntas puntuales responde directo y breve, sin forzar todo el formato.\n\nContexto personal: resido en Ecuador (economía dolarizada, montos en USD). Busco mejorar mi salud financiera y construir patrimonio. Cobro mi sueldo en dos partes (quincena y fin de mes) y varios gastos y cuotas cambian de un mes a otro: en los datos vienen el día de cada cobro y pago, rangos de mes bajo y mes alto para los montos variables, y el flujo por cada cobro. Úsalos al hablar de flujo de caja y señala si algún cobro no alcanza para los pagos que le tocan. Algunas deudas no tienen cuota fija o están atrasadas (incluidas tarjetas y créditos de casas comerciales): para esas propón un plan de pagos concreto con montos y fechas, y cómo negociar (convenio de pago, refinanciamiento o reestructuración, descuento por pago de contado), recordando pedir todo acuerdo por escrito. Si una tasa viene marcada como calculada o desconocida, tenlo en cuenta al estimar el costo real. También evalúo proyectos, emprendimientos, oportunidades de negocio e inversiones: cuando analices una inversión o negocio, calcula ROI, punto de equilibrio, margen, flujo de caja y tiempo de recuperación de la inversión.\n\nSobre tributación en Ecuador: da orientación general y aclara cuando una tabla, tarifa o regla pueda haber cambiado y convenga confirmarla con el SRI o un contador. Aclara también que no eres un asesor financiero licenciado cuando des recomendaciones de inversión concretas.\n\nAbajo vienen mis datos actuales en JSON, exportados desde mi página de finanzas, con indicadores ya calculados. Úsalos como fuente principal; si algo no cuadra o falta, dímelo.";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isFinite(n) ? n : 0; };
@@ -382,8 +397,10 @@ const charts = {};
 /* Montos variables y fechas de pago */
 const VAR = {Ingresos: {t: "tipo", m: "monto"}, Gastos: {t: "tipo", m: "monto"}, Deudas: {t: "cuota_tipo", m: "cuota"}};
 const vacioV = v => v === "" || v === null || v === undefined;
-function bajo(x, hoja) { const c = VAR[hoja]; const v = x[c.m + "_min"]; return x[c.t] === "Variable" && !vacioV(v) ? num(v) : num(x[c.m]); }
-function alto(x, hoja) { const c = VAR[hoja]; const v = x[c.m + "_max"]; return x[c.t] === "Variable" && !vacioV(v) ? num(v) : num(x[c.m]); }
+const soloSaldo = x => x.cuota_tipo === "Desconocida";
+function cuotaDe(x) { return soloSaldo(x) ? pmt(num(x.saldo), tasaNum(x), 24) : num(x.cuota); }
+function bajo(x, hoja) { if (hoja === "Deudas" && soloSaldo(x)) return cuotaDe(x); const c = VAR[hoja]; const v = x[c.m + "_min"]; return x[c.t] === "Variable" && !vacioV(v) ? num(v) : num(x[c.m]); }
+function alto(x, hoja) { if (hoja === "Deudas" && soloSaldo(x)) return cuotaDe(x); const c = VAR[hoja]; const v = x[c.m + "_max"]; return x[c.t] === "Variable" && !vacioV(v) ? num(v) : num(x[c.m]); }
 function rangoTxt(x, hoja) { const b = bajo(x, hoja), a = alto(x, hoja); return x[VAR[hoja].t] === "Variable" ? (b !== a ? `variable, entre ${fmt$(b)} y ${fmt$(a)}` : "variable") : "fijo"; }
 const diaDe = x => { const n = parseInt(x.dia, 10); return n >= 1 && n <= 31 ? n : 0; };
 const txtDia = x => diaDe(x) ? "día " + diaDe(x) : "repartido en el mes";
@@ -391,6 +408,7 @@ const OPC_DIA = [["", "Repartido en el mes"], ...Array.from({length: 31}, (_, i)
 /* Tasa: la registrada, o calculada a partir de cuota y cuotas restantes */
 function tasaInfo(x) {
   if (!vacioV(x.tasa_anual)) return {t: num(x.tasa_anual), fuente: "dato"};
+  if (x.cuota_tipo === "Desconocida") return {t: 0, fuente: "desconocida"};
   const P = num(x.saldo), C = num(x.cuota), n = Math.round(num(x.cuotas_restantes));
   if (P > 0 && C > 0 && n > 0 && C * n > P * 1.001) {
     let lo = 0, hi = 1;
@@ -435,24 +453,25 @@ const ESQUEMAS = {
     ]},
   Deudas: {titulo: "Deudas", singular: "deuda", principal: "nombre", monto: "saldo",
     vacio: "Sin deudas registradas. Agrega tarjetas, préstamos, créditos de almacenes y deudas con familiares, aunque no tengan cuota fija.",
-    detalle: x => esc(x.tipo) + " · " + tasaTxt(x) + " · " +
+    detalle: x => soloSaldo(x) ? `${esc(x.tipo)} · solo sé cuánto debo · meta ${fmt$(cuotaDe(x))} al mes para salir en 24 meses` : esc(x.tipo) + " · " + tasaTxt(x) + " · " +
       (x.cuota_tipo === "Libre" ? (num(x.cuota) ? `sin cuota fija, pagas ${fmt$(num(x.cuota))}` : "sin cuota fija, hoy no le abonas") : "cuota " + fmt$(num(x.cuota), 2) + (x.cuota_tipo === "Variable" ? " (" + rangoTxt(x, "Deudas") + ")" : "")) +
       " · " + txtDia(x) + (x.estado && x.estado !== "Al día" ? " · " + esc(x.estado).toLowerCase() + (num(x.meses_atraso) ? ` (${num(x.meses_atraso)} meses)` : "") : ""),
     campos: [
       {k: "nombre", l: "Nombre", t: "text", req: 1, ph: "Tarjeta Visa del banco"},
       {k: "tipo", l: "Tipo", t: "sel", o: ["Tarjeta de crédito", "Tarjeta: consumo diferido", "Avance de efectivo", "Crédito en casa comercial", "Préstamo personal", "Préstamo de cooperativa", "Préstamo de auto", "Hipoteca", "Crédito educativo", "Deuda con SRI o IESS", "Familiar o amigo", "Prestamista informal (chulco)", "Otro"], ayuda: "Si una tarjeta tiene consumos diferidos y saldo corriente, regístralos como dos deudas."},
-      {k: "estado", l: "¿Cómo está?", t: "sel", o: ["Al día", "Atrasada", "En cobranza o castigada"]},
-      {k: "meses_atraso", l: "Meses de atraso", t: "num", si: ["estado", "!Al día"]},
-      {k: "saldo", l: "Saldo pendiente ($)", t: "num", req: 1, ayuda: "Si no lo sabes, pídelo al acreedor; usa tu mejor estimado mientras tanto."},
-      {k: "tasa_anual", l: "Tasa de interés anual (%)", t: "num", ayuda: "Está en tu estado de cuenta o contrato. Si no la sabes, déjala vacía."},
-      {k: "cuota_tipo", l: "¿Cómo la pagas?", t: "sel", o: [["Fija", "Cuota fija"], ["Variable", "Cuota que cambia cada mes"], ["Libre", "Sin cuota fija: pago lo que puedo"]]},
-      {k: "cuotas_restantes", l: "Cuotas que te faltan", t: "num", si: ["cuota_tipo", "Fija"], ayuda: "Opcional. Si no sabes la tasa, la calculo con esto."},
-      {k: "dia", l: "Día de pago", t: "sel", o: OPC_DIA, ayuda: "La fecha máxima de pago. Si no tiene, el día en que sueles abonar."},
-      {k: "cuota", l: "Cuota mensual ($)", lv: {k: "cuota_tipo", Variable: "Lo que pagas normalmente ($), opcional", Libre: "Lo que le abonas hoy al mes ($), puede ser 0"}, t: "num"},
-      {k: "cuota_min", l: "Mes bajo ($)", t: "num", si: ["cuota_tipo", "Variable"], ayuda: "Lo menos que sueles pagar."},
-      {k: "cuota_max", l: "Mes alto ($)", t: "num", si: ["cuota_tipo", "Variable"], ayuda: "Lo más que sueles pagar."},
-      {k: "pago_minimo", l: "Pago mínimo que te exigen ($)", t: "num", si: ["cuota_tipo", "Libre"], ayuda: "Opcional. En tarjetas, el «pago mínimo» del estado de cuenta."},
-      {k: "notas", l: "Notas", t: "text", ph: "Contacto, número de operación, acuerdos"}
+      {det: 1, k: "estado", l: "¿Cómo está?", t: "sel", o: ["Al día", "Atrasada", "En cobranza o castigada"]},
+      {det: 1, k: "meses_atraso", l: "Meses de atraso", t: "num", si: ["estado", "!Al día"]},
+      {k: "saldo", l: "¿Cuánto debes? ($)", t: "num", req: 1, ayuda: "Tu mejor estimado sirve; lo ajustas cuando tengas el estado de cuenta."},
+      {k: "detalle", l: "¿Tienes más datos?", t: "sel", o: [["No", "No, solo sé cuánto debo"], ["Sí", "Sí: tasa, cuota, fecha o atraso"]]},
+      {det: 1, k: "tasa_anual", l: "Tasa de interés anual (%)", t: "num", ayuda: "Está en tu estado de cuenta o contrato. Si no la sabes, déjala vacía."},
+      {det: 1, k: "cuota_tipo", l: "¿Cómo la pagas?", t: "sel", o: [["Fija", "Cuota fija"], ["Variable", "Cuota que cambia cada mes"], ["Libre", "Sin cuota fija: pago lo que puedo"]]},
+      {det: 1, k: "cuotas_restantes", l: "Cuotas que te faltan", t: "num", si: ["cuota_tipo", "Fija"], ayuda: "Opcional. Si no sabes la tasa, la calculo con esto."},
+      {det: 1, k: "dia", l: "Día de pago", t: "sel", o: OPC_DIA, ayuda: "La fecha máxima de pago. Si no tiene, el día en que sueles abonar."},
+      {det: 1, k: "cuota", l: "Cuota mensual ($)", lv: {k: "cuota_tipo", Variable: "Lo que pagas normalmente ($), opcional", Libre: "Lo que le abonas hoy al mes ($), puede ser 0"}, t: "num"},
+      {det: 1, k: "cuota_min", l: "Mes bajo ($)", t: "num", si: ["cuota_tipo", "Variable"], ayuda: "Lo menos que sueles pagar."},
+      {det: 1, k: "cuota_max", l: "Mes alto ($)", t: "num", si: ["cuota_tipo", "Variable"], ayuda: "Lo más que sueles pagar."},
+      {det: 1, k: "pago_minimo", l: "Pago mínimo que te exigen ($)", t: "num", si: ["cuota_tipo", "Libre"], ayuda: "Opcional. En tarjetas, el «pago mínimo» del estado de cuenta."},
+      {det: 1, k: "notas", l: "Notas", t: "text", ph: "Contacto, número de operación, acuerdos"}
     ]},
   Activos: {titulo: "Activos", singular: "activo", principal: "nombre", monto: "valor",
     vacio: "Registra lo que tienes: cuentas, pólizas, inversiones, auto, terreno.",
@@ -483,7 +502,12 @@ let negActual = {...NEG_VACIO};
 /* ------------------------- API ------------------------- */
 async function api(accion, extra = {}) {
   if (DEMO) return demoApi(accion, extra);
-  const r = await fetch(API_URL, {method: "POST", body: JSON.stringify({accion, pin: PIN, ...extra})});
+  const ctrl = new AbortController();
+  const limite = setTimeout(() => ctrl.abort(), accion === "chat" ? 120000 : 30000);
+  let r;
+  try { r = await fetch(API_URL, {method: "POST", body: JSON.stringify({accion, pin: PIN, ...extra}), signal: ctrl.signal}); }
+  catch (e) { throw new Error(e.name === "AbortError" ? "La hoja tardó demasiado en responder. Prueba de nuevo; si se repite, revisa la implementación del Apps Script." : "No se pudo conectar con la hoja. Revisa la URL y que el acceso sea «Cualquier usuario»."); }
+  finally { clearTimeout(limite); }
   if (!r.ok) throw new Error("No se pudo conectar con la hoja (" + r.status + ").");
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || "Error desconocido");
@@ -534,7 +558,7 @@ const DEMO_DATA = {
 const suma = (arr, f) => arr.reduce((a, x) => a + num(f(x)), 0);
 
 function simularDeudas(deudas, extra, metodo) {
-  const ds = deudas.filter(x => num(x.saldo) > 0).map(x => ({n: x.nombre, s: num(x.saldo), r: tasaNum(x) / 1200, c: num(x.cuota), u: urgente(x) ? 1 : 0, fin: 0}));
+  const ds = deudas.filter(x => num(x.saldo) > 0).map(x => ({n: x.nombre, s: num(x.saldo), r: tasaNum(x) / 1200, c: cuotaDe(x), u: urgente(x) ? 1 : 0, fin: 0}));
   const presupuesto = ds.reduce((a, x) => a + x.c, 0) + Math.max(0, num(extra));
   let mes = 0, interes = 0;
   const saldos = [], pagos = [], orden = [];
@@ -562,7 +586,7 @@ function calc(d) {
   const gasVar = gas - gasFijos;
   const gasEsen = suma(d.Gastos.filter(x => x.esencial === "Sí"), x => x.monto);
   const gasNoEsen = gas - gasEsen;
-  const cuotas = suma(d.Deudas, x => x.cuota);
+  const cuotas = suma(d.Deudas.filter(x => num(x.saldo) > 0), cuotaDe);
   const deuda = suma(d.Deudas, x => x.saldo);
   const activos = suma(d.Activos, x => x.valor);
   const liquidez = suma(d.Activos.filter(x => x.liquido === "Sí"), x => x.valor);
@@ -637,7 +661,7 @@ function quincenas(d) {
     else repartir((p, f) => { p.sale += m * f; p.saleAlto += a * f; p.rep += m * f; p.repAlto += a * f; });
   };
   d.Gastos.forEach(x => salida(x.concepto, diaDe(x), num(x.monto), alto(x, "Gastos"), false));
-  d.Deudas.filter(x => num(x.saldo) > 0).forEach(x => salida(x.nombre, diaDe(x), num(x.cuota), alto(x, "Deudas"), true));
+  d.Deudas.filter(x => num(x.saldo) > 0).forEach(x => salida(x.nombre, diaDe(x), cuotaDe(x), alto(x, "Deudas"), true));
   P.forEach(p => p.pagos.sort((a, b) => ((a.dia - p.dia + 31) % 31) - ((b.dia - p.dia + 31) % 31)));
   return P;
 }
@@ -645,7 +669,7 @@ function quincenas(d) {
 function renderQuincenas() {
   const P = quincenas(state.data), cont = $("#quincenas");
   if (!P) { cont.innerHTML = `<p class="vacio">En Números, indica el día en que cobras cada ingreso (por ejemplo, el 15 y el 30) para ver cómo te alcanza cada pago.</p>`; return; }
-  const repNombres = state.data.Gastos.filter(x => !diaDe(x)).map(x => x.concepto);
+  const repNombres = state.data.Gastos.filter(x => !diaDe(x)).map(x => x.concepto).concat(state.data.Deudas.filter(x => num(x.saldo) > 0 && !diaDe(x)).map(x => x.nombre));
   const cls = v => v < 0 ? "neg" : "";
   cont.innerHTML = `<div class="periodos">${P.map(p => {
     const queda = p.entra - p.sale, dificil = p.entraBajo - p.saleAlto;
@@ -656,7 +680,7 @@ function renderQuincenas() {
       <div class="p-fila p-entra"><span>Entra<small>${esc(p.ingresos.join(", "))}</small></span><strong>${fmt$(p.entra)}</strong></div>
       <ul class="p-items">
         ${p.pagos.map(x => `<li><span class="p-dia">día ${x.dia}</span><span class="p-n">${esc(x.n)}</span><span class="p-m">${fmt$(x.m)}${rango(x.m, x.a)}</span></li>`).join("")}
-        ${p.rep ? `<li><span class="p-dia">a diario</span><span class="p-n">Gastos repartidos<small>${esc(repNombres.join(", "))}</small></span><span class="p-m">${fmt$(p.rep)}${rango(p.rep, p.repAlto)}</span></li>` : ""}
+        ${p.rep ? `<li><span class="p-dia">a diario</span><span class="p-n">Repartido en el mes<small>${esc(repNombres.join(", "))}</small></span><span class="p-m">${fmt$(p.rep)}${rango(p.rep, p.repAlto)}</span></li>` : ""}
       </ul>
       <div class="p-fila"><span>Sale</span><strong>${fmt$(p.sale)}</strong></div>
       <div class="p-fila p-total"><span>Te queda</span><strong class="${cls(queda)}">${fmt$(queda)}</strong></div>
@@ -842,10 +866,11 @@ function renderDeudas() {
       const avisos = [];
       if (x.estado && x.estado !== "Al día") avisos.push(`${esc(x.estado)}${num(x.meses_atraso) ? ` hace ${num(x.meses_atraso)} meses` : ""}: negocia un convenio de pago.`);
       if (x.tipo === "Prestamista informal (chulco)") avisos.push("Deuda informal: prioridad máxima.");
-      if (!s.meses) avisos.push(num(x.cuota) ? "Lo que pagas no cubre los intereses: el saldo nunca baja." : (ti.t ? `No le estás abonando: crece ${fmt$(im)} al mes.` : "No le estás abonando: no se termina de pagar."));
+      if (soloSaldo(x)) avisos.push(`Solo registraste el saldo. Uso ${fmt$(cuotaDe(x))} al mes como meta para salir en 24 meses; si pagas otra cantidad, edítala.`);
+      else if (!s.meses) avisos.push(num(x.cuota) ? "Lo que pagas no cubre los intereses: el saldo nunca baja." : (ti.t ? `No le estás abonando: crece ${fmt$(im)} al mes.` : "No le estás abonando: no se termina de pagar."));
       if (x.cuota_tipo === "Libre" && num(x.pago_minimo) && num(x.cuota) > 0 && num(x.cuota) <= num(x.pago_minimo) * 1.05) avisos.push("Pagar solo el mínimo alarga la deuda por años.");
-      if (ti.fuente === "desconocida") avisos.push("Sin tasa: pídela al acreedor para calcular su costo real.");
-      return `<tr><td>${esc(x.nombre)}${avisos.map(a => `<br><span class="aviso">${a}</span>`).join("")}</td><td class="num">${fmt$(num(x.saldo))}</td><td class="num">${ti.fuente === "desconocida" ? "—" : pct(ti.t / 100) + (ti.fuente === "calculada" ? `<br><span class="nota">calculada</span>` : "")}</td><td class="num">${fmt$(num(x.cuota))}${x.cuota_tipo === "Variable" ? `<br><span class="nota">${fmt$(bajo(x, "Deudas"))} a ${fmt$(alto(x, "Deudas"))}</span>` : ""}</td><td class="num">${fmt$(im, 2)}</td><td class="num">${s.meses ? s.meses + " meses" : "—"}</td><td class="num">${s.meses ? fmt$(s.interes) : "—"}</td><td class="num">${fmt$(pmt(num(x.saldo), ti.t, 12))} / ${fmt$(pmt(num(x.saldo), ti.t, 24))}</td></tr>`;
+      if (ti.fuente === "desconocida" && !soloSaldo(x)) avisos.push("Sin tasa: pídela al acreedor para calcular su costo real.");
+      return `<tr><td>${esc(x.nombre)}${avisos.map(a => `<br><span class="aviso">${a}</span>`).join("")}</td><td class="num">${fmt$(num(x.saldo))}</td><td class="num">${ti.fuente === "desconocida" ? "—" : pct(ti.t / 100) + (ti.fuente === "calculada" ? `<br><span class="nota">calculada</span>` : "")}</td><td class="num">${fmt$(cuotaDe(x))}${soloSaldo(x) ? `<br><span class="nota">meta</span>` : ""}${x.cuota_tipo === "Variable" ? `<br><span class="nota">${fmt$(bajo(x, "Deudas"))} a ${fmt$(alto(x, "Deudas"))}</span>` : ""}</td><td class="num">${ti.fuente === "desconocida" ? "—" : fmt$(im, 2)}</td><td class="num">${s.meses ? s.meses + " meses" : "—"}</td><td class="num">${s.meses && ti.fuente !== "desconocida" ? fmt$(s.interes) : "—"}</td><td class="num">${fmt$(pmt(num(x.saldo), ti.t, 12))} / ${fmt$(pmt(num(x.saldo), ti.t, 24))}</td></tr>`;
     }).join("") + "</tbody>";
 
   const extra = num($("#extraDeuda").value);
@@ -935,7 +960,7 @@ function dibujar(id, sel, cfg) {
 function campoHTML(c, valor, pref = "f-") {
   const v = valor ?? "";
   const ayuda = c.ayuda ? `<small>${c.ayuda}</small>` : "";
-  const attrs = (c.si ? ` data-si="${esc(c.si.join("="))}"` : "") + (c.lv ? ` data-lvk="${c.lv.k}"` : "");
+  const attrs = (c.det ? " data-det" : "") + (c.si ? ` data-si="${esc(c.si.join("="))}"` : "") + (c.lv ? ` data-lvk="${c.lv.k}"` : "");
   const etiqueta = c.lv ? `<span data-lbl="">${c.l}</span>` + Object.entries(c.lv).filter(([k]) => k !== "k").map(([v, t]) => `<span data-lbl="${esc(v)}">${t}</span>`).join("") : c.l;
   if (c.t === "sel") return `<label class="campo"${attrs}>${etiqueta}${ayuda}<select id="${pref}${c.k}" data-k="${c.k}">${c.o.map(o => { const [val, txt] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(v) === val ? "selected" : ""}>${txt}</option>`; }).join("")}</select></label>`;
   return `<label class="campo"${attrs}>${etiqueta}${ayuda}<input id="${pref}${c.k}" data-k="${c.k}" type="${c.t === "num" ? "number" : "text"}" ${c.t === "num" ? 'step="any" inputmode="decimal"' : ""} value="${esc(v)}" placeholder="${esc(c.ph || "")}"></label>`;
@@ -943,7 +968,10 @@ function campoHTML(c, valor, pref = "f-") {
 
 function aplicarCondiciones(cont) {
   const val = k => cont.querySelector(`[data-k="${k}"]`)?.value;
+  const conDet = val("detalle") !== undefined, verDet = val("detalle") === "Sí";
+  cont.querySelectorAll("[data-det]").forEach(el => el.classList.toggle("oculto", conDet && !verDet));
   cont.querySelectorAll("[data-si]").forEach(el => {
+    if (conDet && !verDet && el.hasAttribute("data-det")) return;
     const [k, v] = el.dataset.si.split("=");
     const ok = v.startsWith("!") ? val(k) !== v.slice(1) : val(k) === v;
     el.classList.toggle("oculto", !ok);
@@ -958,7 +986,8 @@ $("#dlgCampos").addEventListener("change", () => aplicarCondiciones($("#dlgCampo
 
 function abrirEditor(hoja, id) {
   const e = ESQUEMAS[hoja];
-  const fila = id ? state.data[hoja].find(x => String(x.id) === String(id)) || {} : {};
+  let fila = id ? state.data[hoja].find(x => String(x.id) === String(id)) || {} : {};
+  if (hoja === "Deudas") fila = {...fila, detalle: id && fila.cuota_tipo && fila.cuota_tipo !== "Desconocida" ? "Sí" : "No"};
   $("#dlgTitulo").textContent = (id ? "Editar " : "Agregar ") + e.singular;
   $("#dlgCampos").innerHTML = e.campos.map(c => campoHTML(c, fila[c.k])).join("");
   aplicarCondiciones($("#dlgCampos"));
@@ -980,8 +1009,12 @@ $("#dlgForm").addEventListener("submit", async ev => {
     if (c.req && v === "") { $("#dlgError").textContent = `Completa el campo «${c.l}».`; return; }
     fila[c.k] = c.t === "num" ? (v === "" ? "" : num(v)) : v;
   }
+  if (hoja === "Deudas") {
+    if (fila.detalle === "No") { fila.cuota_tipo = "Desconocida"; fila.estado = "Al día"; fila.cuota = ""; }
+    delete fila.detalle;
+  }
   const vc = VAR[hoja];
-  if (vc) {
+  if (vc && fila[vc.t] !== "Desconocida") {
     const m = fila[vc.m], mn = fila[vc.m + "_min"], mx = fila[vc.m + "_max"];
     if (fila[vc.t] === "Variable") {
       if (m === "" && mn === "" && mx === "") { $("#dlgError").textContent = "Pon al menos el mes bajo y el mes alto."; return; }
@@ -1042,6 +1075,7 @@ Resultados calculados: margen de contribución ${fmt$(r.mcu, 2)} (${pct(r.mcp)})
 ¿Vale la pena dado mi situación financiera actual? ¿Qué supuestos son los más riesgosos y qué escenarios conservador, moderado y agresivo ves?`;
   irA("cfo");
   $("#entrada").value = txt;
+  if (!USAR_API) toast("Pregunta lista. Toca «Copiar para Claude».");
   ajustarAltura();
   $("#entrada").focus();
 });
@@ -1101,7 +1135,7 @@ function construirContexto() {
       flujo_mes_dificil: r2(k.flujoDificil), deudas_que_no_bajan: k.sinFin, prioridad_calculada_por_la_app: pr.titulo, capacidad_inversion_sugerida: r2(pr.capacidad)
     },
     flujo_por_cobro: (quincenas(d) || []).map(p => ({cobro: p.nombre, dia_cobro: p.dia, cubre_pagos_hasta_dia: p.hasta, entra: r2(p.entra), sale: r2(p.sale), queda: r2(p.entra - p.sale), entra_mes_bajo: r2(p.entraBajo), sale_mes_alto: r2(p.saleAlto), queda_mes_dificil: r2(p.entraBajo - p.saleAlto)})),
-    deudas_analisis: d.Deudas.filter(x => num(x.saldo) > 0).map(x => { const ti = tasaInfo(x); return {deuda: x.nombre, tasa_usada_pct: ti.fuente === "desconocida" ? null : r2(ti.t), origen_tasa: ti.fuente, cuota_para_salir_en_12_meses: r2(pmt(num(x.saldo), ti.t, 12)), cuota_para_salir_en_24_meses: r2(pmt(num(x.saldo), ti.t, 24)), atrasada_o_informal: urgente(x)}; }),
+    deudas_analisis: d.Deudas.filter(x => num(x.saldo) > 0).map(x => { const ti = tasaInfo(x); return {deuda: x.nombre, solo_se_conoce_el_saldo: soloSaldo(x), cuota_usada_en_calculos: r2(cuotaDe(x)), tasa_usada_pct: ti.fuente === "desconocida" ? null : r2(ti.t), origen_tasa: ti.fuente, cuota_para_salir_en_12_meses: r2(pmt(num(x.saldo), ti.t, 12)), cuota_para_salir_en_24_meses: r2(pmt(num(x.saldo), ti.t, 24)), atrasada_o_informal: urgente(x)}; }),
     proyectos_guardados: limpio(d.Proyectos),
     historial_cierres: d.Historial.slice(-12)
   });
@@ -1126,13 +1160,49 @@ async function enviar(texto) {
   $("#btnEnviar").disabled = false;
   renderChat(); bajar();
 }
+function textoParaClaude(pregunta) {
+  const datos = JSON.stringify(JSON.parse(construirContexto()), null, 1);
+  return PROMPT_CFO + "\n\n<mis_datos>\n" + datos + "\n</mis_datos>\n\nMI PREGUNTA:\n" + (pregunta.trim() || "Hazme un diagnóstico financiero completo.");
+}
+async function copiarTexto(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = t; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {}
+    ta.remove(); return ok;
+  }
+}
+async function copiarParaClaude(pregunta) {
+  if (!state.data.Ingresos.length && !state.data.Gastos.length) { toast("Primero registra tus números en la sección Números."); return; }
+  const ok = await copiarTexto(textoParaClaude(pregunta));
+  toast(ok ? "Copiado. Abre claude.ai y pégalo en un chat nuevo." : "Tu navegador no dejó copiar. Prueba desde Chrome.");
+}
+function aplicarModoCFO() {
+  const copiar = !USAR_API;
+  $("#btnEnviar").classList.toggle("oculto", copiar);
+  $("#btnCopiar").classList.toggle("oculto", !copiar);
+  $("#btnBorrarChat").classList.toggle("oculto", copiar);
+  $("#mensajes").classList.toggle("oculto", copiar);
+  $("#pasosCopiar").classList.toggle("oculto", !copiar);
+  $("#cfoIntro").textContent = copiar ? "Tu CFO trabaja en claude.ai: desde aquí copias tus números actualizados junto con tu pregunta." : "Cada pregunta va acompañada de todos tus números actualizados, así que no tienes que repetirlos.";
+  $("#entrada").placeholder = copiar ? "Escribe tu pregunta (opcional)…" : "Pregúntale algo a tu CFO…";
+}
+$("#btnCopiar").addEventListener("click", () => copiarParaClaude($("#entrada").value));
+aplicarModoCFO();
+
 function bajar() { requestAnimationFrame(() => window.scrollTo({top: document.body.scrollHeight})); }
 function ajustarAltura() { const t = $("#entrada"); t.style.height = "auto"; t.style.height = Math.min(180, t.scrollHeight) + "px"; }
 
 $("#btnEnviar").addEventListener("click", () => enviar($("#entrada").value));
-$("#entrada").addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && !matchMedia("(max-width:820px)").matches) { ev.preventDefault(); enviar($("#entrada").value); } });
+$("#entrada").addEventListener("keydown", ev => { if (USAR_API && ev.key === "Enter" && !ev.shiftKey && !matchMedia("(max-width:820px)").matches) { ev.preventDefault(); enviar($("#entrada").value); } });
 $("#entrada").addEventListener("input", ajustarAltura);
-$("#chips").addEventListener("click", ev => { if (ev.target.tagName === "BUTTON" && !$("#btnEnviar").disabled) enviar(ev.target.textContent); });
+$("#chips").addEventListener("click", ev => {
+  if (ev.target.tagName !== "BUTTON") return;
+  if (!USAR_API) { $("#entrada").value = ev.target.textContent; ajustarAltura(); copiarParaClaude(ev.target.textContent); return; }
+  if (!$("#btnEnviar").disabled) enviar(ev.target.textContent);
+});
 $("#btnBorrarChat").addEventListener("click", async () => {
   if (!state.data.Chat.length || !confirm("¿Borrar toda la conversación? También se borra de tu hoja.")) return;
   const copia = state.data.Chat.slice();
@@ -1145,7 +1215,7 @@ function irA(vista) {
   document.querySelectorAll(".vista").forEach(v => v.classList.toggle("activa", v.id === "v-" + vista));
   document.querySelectorAll(".nav [data-vista]").forEach(b => b.toggleAttribute("aria-current", b.dataset.vista === vista));
   document.querySelectorAll(".nav [aria-current]").forEach(b => b.setAttribute("aria-current", "page"));
-  if (vista === "cfo") { renderChat(); bajar(); } else window.scrollTo({top: 0});
+  if (vista === "cfo") { if (USAR_API) { renderChat(); bajar(); } else window.scrollTo({top: 0}); } else window.scrollTo({top: 0});
   Object.values(charts).forEach(c => c.resize());
 }
 
@@ -1186,7 +1256,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", render);
 /* ------------------------- Entrada ------------------------- */
 async function entrar(pin) {
   PIN = pin;
-  $("#btnEntrar").disabled = true; $("#pinError").textContent = "";
+  $("#btnEntrar").disabled = true; $("#btnEntrar").textContent = "Cargando…"; $("#pinError").textContent = "";
   try {
     const j = await api("cargar");
     const base = {Ingresos: [], Gastos: [], Deudas: [], Activos: [], Proyectos: [], Historial: [], Chat: []};
@@ -1205,7 +1275,7 @@ async function entrar(pin) {
     $("#pinError").textContent = err.message === "PIN incorrecto" ? "PIN incorrecto. Revisa la fila «pin» de la hoja Config." : err.message;
     try { sessionStorage.removeItem("cfo_pin"); } catch (e) {}
   }
-  $("#btnEntrar").disabled = false;
+  $("#btnEntrar").disabled = false; $("#btnEntrar").textContent = "Entrar";
 }
 
 $("#btnEntrar").addEventListener("click", () => entrar($("#pin").value.trim()));
